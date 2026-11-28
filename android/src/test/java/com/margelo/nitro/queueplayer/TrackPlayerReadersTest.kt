@@ -57,6 +57,22 @@ class TrackPlayerReadersTest {
     serviceHandle.destroy()
   }
 
+  @Test
+  fun `queue tracks default isVideo to false and preserve explicit values`() {
+    val track = TrackItem(
+      id = null, url = "file:///queue-player-test/video.m4a",
+      title = null, artist = null, album = null, duration = null, artworkUrl = null,
+      extras = null, replayGainTrackGain = null, replayGainTrackPeak = null,
+      replayGainAlbumGain = null, replayGainAlbumPeak = null, isVideo = null)
+    val deltas = mutableListOf<QueueChangeDelta>()
+    val dispose = player.onQueueChange { delta, _, _ -> deltas.add(delta) }
+    player.setQueueInternal(listOf(track, track.copy(isVideo = true)))
+    player.addToQueueInternal(listOf(track, track.copy(isVideo = false)), null)
+    assertEquals(listOf(false, true, false, false), player.tracks.map { it.isVideo })
+    assertEquals(listOf(false, false), deltas.last().inserted.map { it.isVideo })
+    dispose()
+  }
+
   // --- Remote controls
 
   @Test
@@ -72,7 +88,7 @@ class TrackPlayerReadersTest {
       id = "local", url = "file:///queue-player-test/progress.m4a",
       title = null, artist = null, album = null, duration = null, artworkUrl = null,
       extras = null, replayGainTrackGain = null, replayGainTrackPeak = null,
-      replayGainAlbumGain = null, replayGainAlbumPeak = null)
+      replayGainAlbumGain = null, replayGainAlbumPeak = null, isVideo = false)
     player.setQueueInternal(listOf(track))
     serviceHandle.engine.seekTo(0, 12_500)
     val snapshot = player.getProgress()

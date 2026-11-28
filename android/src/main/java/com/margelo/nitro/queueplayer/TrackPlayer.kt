@@ -326,6 +326,9 @@ class TrackPlayer : HybridTrackPlayerSpec(), PlaybackEngineDelegate {
   @Volatile
   @VisibleForTesting
   internal var tracks: List<TrackItem> = emptyList()
+    set(value) {
+      field = value.map { if (it.isVideo == null) it.copy(isVideo = false) else it }
+    }
 
   @Volatile
   @VisibleForTesting
@@ -3356,7 +3359,7 @@ class TrackPlayer : HybridTrackPlayerSpec(), PlaybackEngineDelegate {
     val delta = QueueChangeDelta(
       revision = queueRevision.toDouble(),
       length = tracks.size.toDouble(),
-      inserted = inserted,
+      inserted = inserted.map { if (it.isVideo == null) it.copy(isVideo = false) else it }.toTypedArray(),
       insertedAt = insertedAt.toDouble(),
       removed = removed.map { it.toDouble() }.toDoubleArray(),
       movedFrom = movedFrom.toDouble(),

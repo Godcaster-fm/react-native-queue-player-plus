@@ -15,7 +15,7 @@ internal struct QueueState {
 
   /// Returns the freshly-generated IDs.
   mutating func replaceAll(_ newTracks: [TrackItem]) -> [String] {
-    tracks = newTracks
+    tracks = newTracks.map { $0.withTrackDefaults() }
     queueItemIds = newTracks.map { _ in UUID().uuidString }
     return queueItemIds
   }
@@ -36,7 +36,7 @@ internal struct QueueState {
       ids.count == newTracks.count,
       "QueueState.insert requires ids parallel to newTracks (1:1)"
     )
-    tracks.insert(contentsOf: newTracks, at: index)
+    tracks.insert(contentsOf: newTracks.map { $0.withTrackDefaults() }, at: index)
     queueItemIds.insert(contentsOf: ids, at: index)
   }
 
@@ -73,8 +73,21 @@ internal struct QueueState {
       id: old.id, url: old.url, title: title, artist: artist, album: album,
       duration: old.duration, artworkUrl: artwork, extras: old.extras,
       replayGainTrackGain: old.replayGainTrackGain, replayGainTrackPeak: old.replayGainTrackPeak,
-      replayGainAlbumGain: old.replayGainAlbumGain, replayGainAlbumPeak: old.replayGainAlbumPeak)
+      replayGainAlbumGain: old.replayGainAlbumGain, replayGainAlbumPeak: old.replayGainAlbumPeak, isVideo: old.isVideo)
     tracks[index] = updated
     return updated
+  }
+}
+
+internal extension TrackItem {
+  /// Materialize defaults before exposing queued tracks back to consumers.
+  func withTrackDefaults() -> TrackItem {
+    guard isVideo == nil else { return self }
+    return TrackItem(
+      id: id, url: url, title: title, artist: artist, album: album,
+      duration: duration, artworkUrl: artworkUrl, extras: extras,
+      replayGainTrackGain: replayGainTrackGain, replayGainTrackPeak: replayGainTrackPeak,
+      replayGainAlbumGain: replayGainAlbumGain, replayGainAlbumPeak: replayGainAlbumPeak,
+      isVideo: false)
   }
 }

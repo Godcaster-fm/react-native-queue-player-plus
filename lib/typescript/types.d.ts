@@ -82,6 +82,8 @@ export interface TrackItem {
     replayGainAlbumGain?: number;
     /** Consumer-supplied `REPLAYGAIN_ALBUM_PEAK`, linear. */
     replayGainAlbumPeak?: number;
+    /** Whether this track contains video. Defaults to false when omitted. */
+    isVideo?: boolean;
 }
 /**
  * Result returned by `shuffleQueue()`. The consumer app uses this

@@ -51,7 +51,7 @@ extension TrackPlayer {
     let delta = QueueChangeDelta(
       revision: Double(self.queueRevision),
       length: Double(self.tracks.count),
-      inserted: inserted,
+      inserted: inserted.map { $0.withTrackDefaults() },
       insertedAt: Double(insertedAt),
       removed: removed.map(Double.init),
       movedFrom: Double(movedFrom),
