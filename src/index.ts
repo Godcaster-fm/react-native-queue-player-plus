@@ -137,3 +137,6 @@ export * from './hooks';
 // (optional-argument shapes, `CastSubscription` handles, `CastErrorCodes`,
 // `localRoute()`); `getCastManager()` returns the HybridObject itself.
 export * as Cast from './cast';
+
+export { Video } from './Video';
+export type { VideoProps } from './Video';

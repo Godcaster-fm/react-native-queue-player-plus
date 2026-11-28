@@ -11,7 +11,8 @@
       "default": "./lib/module/index.js"
     },
     "./app.plugin.js": "./app.plugin.js",
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./nitrogen/generated/shared/json/QueueVideoViewConfig.json": "./nitrogen/generated/shared/json/QueueVideoViewConfig.json"
   },
   "files": [
     "src",

@@ -8,6 +8,10 @@
     "androidCxxLibName": "queueplayer"
   },
   "autolinking": {
+    "QueueVideoView": {
+      "ios": { "language": "swift", "implementationClassName": "QueueVideoView" },
+      "android": { "language": "kotlin", "implementationClassName": "QueueVideoView" }
+    },
     "TrackPlayer": {
       "ios": {
         "language": "swift",

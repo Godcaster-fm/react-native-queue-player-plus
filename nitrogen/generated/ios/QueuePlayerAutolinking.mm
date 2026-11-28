@@ -10,6 +10,7 @@
 #import "QueuePlayer-Swift-Cxx-Umbrella.hpp"
 #import <type_traits>
 
+#include "HybridQueueVideoViewSpecSwift.hpp"
 #include "HybridTrackPlayerSpecSwift.hpp"
 #include "HybridEqualizerSpecSwift.hpp"
 #include "HybridVisualizerSpecSwift.hpp"
@@ -24,6 +25,13 @@
   using namespace margelo::nitro;
   using namespace margelo::nitro::queueplayer;
 
+  HybridObjectRegistry::registerHybridObjectConstructor(
+    "QueueVideoView",
+    []() -> std::shared_ptr<HybridObject> {
+      std::shared_ptr<HybridQueueVideoViewSpec> hybridObject = QueuePlayer::QueuePlayerAutolinking::createQueueVideoView();
+      return hybridObject;
+    }
+  );
   HybridObjectRegistry::registerHybridObjectConstructor(
     "TrackPlayer",
     []() -> std::shared_ptr<HybridObject> {

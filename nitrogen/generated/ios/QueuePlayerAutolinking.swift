@@ -12,6 +12,18 @@ import NitroModules
 public final class QueuePlayerAutolinking {
   public typealias bridge = margelo.nitro.queueplayer.bridge.swift
 
+  public static func createQueueVideoView() -> bridge.std__shared_ptr_HybridQueueVideoViewSpec_ {
+    let hybridObject = QueueVideoView()
+    return { () -> bridge.std__shared_ptr_HybridQueueVideoViewSpec_ in
+      let __cxxWrapped = hybridObject.getCxxWrapper()
+      return __cxxWrapped.getCxxPart()
+    }()
+  }
+
+  public static func isQueueVideoViewRecyclable() -> Bool {
+    return QueueVideoView.self is any RecyclableView.Type
+  }
+
   public static func createTrackPlayer() -> bridge.std__shared_ptr_HybridTrackPlayerSpec_ {
     let hybridObject = TrackPlayer()
     return { () -> bridge.std__shared_ptr_HybridTrackPlayerSpec_ in

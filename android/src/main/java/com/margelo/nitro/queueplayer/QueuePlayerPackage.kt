@@ -6,6 +6,9 @@ import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.module.model.ReactModuleInfoProvider
 
 class QueuePlayerPackage : BaseReactPackage() {
+    override fun createViewManagers(reactContext: ReactApplicationContext): List<com.facebook.react.uimanager.ViewManager<*, *>> =
+        listOf(com.margelo.nitro.queueplayer.views.HybridQueueVideoViewManager())
+
     override fun getModule(name: String, reactContext: ReactApplicationContext): NativeModule? {
         return null
     }

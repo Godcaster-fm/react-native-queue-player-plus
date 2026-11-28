@@ -35,11 +35,15 @@ target_sources(
   # Shared Nitrogen C++ sources
   ../nitrogen/generated/shared/c++/HybridCastManagerSpec.cpp
   ../nitrogen/generated/shared/c++/HybridEqualizerSpec.cpp
+  ../nitrogen/generated/shared/c++/HybridQueueVideoViewSpec.cpp
+  ../nitrogen/generated/shared/c++/views/HybridQueueVideoViewComponent.cpp
   ../nitrogen/generated/shared/c++/HybridTrackPlayerSpec.cpp
   ../nitrogen/generated/shared/c++/HybridVisualizerSpec.cpp
   # Android-specific Nitrogen C++ sources
   ../nitrogen/generated/android/c++/JHybridCastManagerSpec.cpp
   ../nitrogen/generated/android/c++/JHybridEqualizerSpec.cpp
+  ../nitrogen/generated/android/c++/JHybridQueueVideoViewSpec.cpp
+  ../nitrogen/generated/android/c++/views/JHybridQueueVideoViewStateUpdater.cpp
   ../nitrogen/generated/android/c++/JHybridTrackPlayerSpec.cpp
   ../nitrogen/generated/android/c++/JVariant_NullType_NowPlayingFormat.cpp
   ../nitrogen/generated/android/c++/JVariant_NullType_String.cpp

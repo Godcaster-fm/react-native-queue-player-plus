@@ -26,6 +26,8 @@
 #include "JHybridEqualizerSpec.hpp"
 #include "JFunc_void_std__vector_EqualizerBand_.hpp"
 #include "JFunc_void_bool.hpp"
+#include "JHybridQueueVideoViewSpec.hpp"
+#include "views/JHybridQueueVideoViewStateUpdater.hpp"
 #include "JHybridTrackPlayerSpec.hpp"
 #include "JFunc_void_PlayerState_StateChangeReason.hpp"
 #include "JFunc_void_std__optional_TrackItem__double_TrackChangeReason_std__optional_double_.hpp"
@@ -56,6 +58,14 @@ int initialize(JavaVM* vm) {
   });
 }
 
+struct JHybridQueueVideoViewSpecImpl: public jni::JavaClass<JHybridQueueVideoViewSpecImpl, JHybridQueueVideoViewSpec::JavaPart> {
+  static constexpr auto kJavaDescriptor = "Lcom/margelo/nitro/queueplayer/QueueVideoView;";
+  static std::shared_ptr<JHybridQueueVideoViewSpec> create() {
+    static const auto constructorFn = javaClassStatic()->getConstructor<JHybridQueueVideoViewSpecImpl::javaobject()>();
+    jni::local_ref<JHybridQueueVideoViewSpec::JavaPart> javaPart = javaClassStatic()->newObject(constructorFn);
+    return javaPart->getJHybridQueueVideoViewSpec();
+  }
+};
 struct JHybridTrackPlayerSpecImpl: public jni::JavaClass<JHybridTrackPlayerSpecImpl, JHybridTrackPlayerSpec::JavaPart> {
   static constexpr auto kJavaDescriptor = "Lcom/margelo/nitro/queueplayer/TrackPlayer;";
   static std::shared_ptr<JHybridTrackPlayerSpec> create() {
@@ -105,6 +115,8 @@ void registerAllNatives() {
   margelo::nitro::queueplayer::JHybridEqualizerSpec::CxxPart::registerNatives();
   margelo::nitro::queueplayer::JFunc_void_std__vector_EqualizerBand__cxx::registerNatives();
   margelo::nitro::queueplayer::JFunc_void_bool_cxx::registerNatives();
+  margelo::nitro::queueplayer::JHybridQueueVideoViewSpec::CxxPart::registerNatives();
+  margelo::nitro::queueplayer::views::JHybridQueueVideoViewStateUpdater::registerNatives();
   margelo::nitro::queueplayer::JHybridTrackPlayerSpec::CxxPart::registerNatives();
   margelo::nitro::queueplayer::JFunc_void_PlayerState_StateChangeReason_cxx::registerNatives();
   margelo::nitro::queueplayer::JFunc_void_std__optional_TrackItem__double_TrackChangeReason_std__optional_double__cxx::registerNatives();
@@ -127,6 +139,12 @@ void registerAllNatives() {
   margelo::nitro::queueplayer::JFunc_void_VisualizerErrorReason_cxx::registerNatives();
 
   // Register Nitro Hybrid Objects
+  HybridObjectRegistry::registerHybridObjectConstructor(
+    "QueueVideoView",
+    []() -> std::shared_ptr<HybridObject> {
+      return JHybridQueueVideoViewSpecImpl::create();
+    }
+  );
   HybridObjectRegistry::registerHybridObjectConstructor(
     "TrackPlayer",
     []() -> std::shared_ptr<HybridObject> {

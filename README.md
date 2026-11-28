@@ -26,6 +26,35 @@ A complete audio playback library for React Native — gapless and crossfade eng
 - **Now Playing format** — codec, container, sample rate, bitrate, and ReplayGain metadata for the active track.
 - **React hooks** — `useProgress`, `usePlaybackState`, `useActiveTrack`, `useQueue`, `useCanSkip`, `useSleepTimer`, `useBufferState`, `useFullyBuffered`, `useEqualizer`, `useVisualizerState`, `useLookaheadCache`, `useNowPlayingFormat`, `useCast`, `useAudioRoute`.
 
+## Video playback
+
+Mark a queue item with `isVideo: true` and mount `Video` where you want its picture.
+The optional flag defaults to `false`. `Video` renders `null` for audio tracks and
+an empty queue, and follows the active track automatically.
+
+```tsx
+import { getTrackPlayer, Video } from 'react-native-queue-player';
+
+// After configuring the player:
+await getTrackPlayer().setQueue([
+  { url: 'https://example.com/movie.mp4', title: 'Movie', isVideo: true },
+  { url: 'https://example.com/song.mp3', title: 'Song' },
+]);
+await getTrackPlayer().play();
+
+// In your React component:
+<Video style={{ width: '100%', aspectRatio: 16 / 9 }} />
+```
+
+The viewer fits the video inside its bounds, preserving its aspect ratio, with
+black bars when needed. It uses AVPlayerLayer on iOS and an ExoPlayer texture
+surface on Android, attached to the existing queue player. Use the usual player
+methods for play, pause, seek, and skip; the viewer has no separate controls or
+autoplay behavior. Unmounting it detaches the picture without stopping playback.
+Mount one viewer at a time. Video playback requires a format supported by the
+platform's native decoder; `isVideo` identifies the track, it does not convert it.
+Rebuild the native app after installing this version to register the new view.
+
 ## Requirements
 
 - React Native 0.88 or later, with the New Architecture enabled.

@@ -216,6 +216,7 @@ extension TrackPlayer {
   /// a different first track). On a real fire, also resets the
   /// error-dedup state so a new item's identical-coded error fires.
   internal func dispatchTrackChange(reason: TrackChangeReason) {
+    refreshVideoOutput()
     // Rebind even when a retry / engine swap preserves the queue entry's id.
     refreshTimedMetadataObservation()
     let idx = self.currentTrackIndex
@@ -619,6 +620,7 @@ extension TrackPlayer {
   /// state directly (used for `.ended` / `.error` which AVPlayer
   /// doesn't model as timeControlStatus).
   internal func emitState(_ state: PlayerState, reason: StateChangeReason) {
+    refreshVideoOutput()
     // Playback (re)starting clears `reachedQueueEnd` — do this BEFORE the
     // dedup guard so a redundant `.playing` re-emit still clears it.
     if state == .playing {

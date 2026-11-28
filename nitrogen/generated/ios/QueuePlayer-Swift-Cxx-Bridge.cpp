@@ -10,6 +10,7 @@
 // Include C++ implementation defined types
 #include "HybridCastManagerSpecSwift.hpp"
 #include "HybridEqualizerSpecSwift.hpp"
+#include "HybridQueueVideoViewSpecSwift.hpp"
 #include "HybridTrackPlayerSpecSwift.hpp"
 #include "HybridVisualizerSpecSwift.hpp"
 #include "QueuePlayer-Swift-Cxx-Umbrella.hpp"
@@ -134,6 +135,38 @@ namespace margelo::nitro::queueplayer::bridge::swift {
     }
     #endif
     QueuePlayer::HybridEqualizerSpec_cxx& swiftPart = swiftWrapper->getSwiftPart();
+    return swiftPart.toUnsafe();
+  }
+
+  // pragma MARK: std::shared_ptr<HybridTrackPlayerSpec>
+  std::shared_ptr<HybridTrackPlayerSpec> create_std__shared_ptr_HybridTrackPlayerSpec_(void* NON_NULL swiftUnsafePointer) noexcept {
+    QueuePlayer::HybridTrackPlayerSpec_cxx swiftPart = QueuePlayer::HybridTrackPlayerSpec_cxx::fromUnsafe(swiftUnsafePointer);
+    return std::make_shared<margelo::nitro::queueplayer::HybridTrackPlayerSpecSwift>(swiftPart);
+  }
+  void* NON_NULL get_std__shared_ptr_HybridTrackPlayerSpec_(std__shared_ptr_HybridTrackPlayerSpec_ cppType) {
+    std::shared_ptr<margelo::nitro::queueplayer::HybridTrackPlayerSpecSwift> swiftWrapper = std::dynamic_pointer_cast<margelo::nitro::queueplayer::HybridTrackPlayerSpecSwift>(cppType);
+    #ifdef NITRO_DEBUG
+    if (swiftWrapper == nullptr) [[unlikely]] {
+      throw std::runtime_error("Class \"HybridTrackPlayerSpec\" is not implemented in Swift!");
+    }
+    #endif
+    QueuePlayer::HybridTrackPlayerSpec_cxx& swiftPart = swiftWrapper->getSwiftPart();
+    return swiftPart.toUnsafe();
+  }
+
+  // pragma MARK: std::shared_ptr<HybridQueueVideoViewSpec>
+  std::shared_ptr<HybridQueueVideoViewSpec> create_std__shared_ptr_HybridQueueVideoViewSpec_(void* NON_NULL swiftUnsafePointer) noexcept {
+    QueuePlayer::HybridQueueVideoViewSpec_cxx swiftPart = QueuePlayer::HybridQueueVideoViewSpec_cxx::fromUnsafe(swiftUnsafePointer);
+    return std::make_shared<margelo::nitro::queueplayer::HybridQueueVideoViewSpecSwift>(swiftPart);
+  }
+  void* NON_NULL get_std__shared_ptr_HybridQueueVideoViewSpec_(std__shared_ptr_HybridQueueVideoViewSpec_ cppType) {
+    std::shared_ptr<margelo::nitro::queueplayer::HybridQueueVideoViewSpecSwift> swiftWrapper = std::dynamic_pointer_cast<margelo::nitro::queueplayer::HybridQueueVideoViewSpecSwift>(cppType);
+    #ifdef NITRO_DEBUG
+    if (swiftWrapper == nullptr) [[unlikely]] {
+      throw std::runtime_error("Class \"HybridQueueVideoViewSpec\" is not implemented in Swift!");
+    }
+    #endif
+    QueuePlayer::HybridQueueVideoViewSpec_cxx& swiftPart = swiftWrapper->getSwiftPart();
     return swiftPart.toUnsafe();
   }
   
@@ -306,22 +339,6 @@ namespace margelo::nitro::queueplayer::bridge::swift {
     return [swiftClosure = std::move(swiftClosure)](const std::optional<std::variant<nitro::NullType, NowPlayingFormat>>& format) mutable -> void {
       swiftClosure.call(format);
     };
-  }
-  
-  // pragma MARK: std::shared_ptr<HybridTrackPlayerSpec>
-  std::shared_ptr<HybridTrackPlayerSpec> create_std__shared_ptr_HybridTrackPlayerSpec_(void* NON_NULL swiftUnsafePointer) noexcept {
-    QueuePlayer::HybridTrackPlayerSpec_cxx swiftPart = QueuePlayer::HybridTrackPlayerSpec_cxx::fromUnsafe(swiftUnsafePointer);
-    return std::make_shared<margelo::nitro::queueplayer::HybridTrackPlayerSpecSwift>(swiftPart);
-  }
-  void* NON_NULL get_std__shared_ptr_HybridTrackPlayerSpec_(std__shared_ptr_HybridTrackPlayerSpec_ cppType) {
-    std::shared_ptr<margelo::nitro::queueplayer::HybridTrackPlayerSpecSwift> swiftWrapper = std::dynamic_pointer_cast<margelo::nitro::queueplayer::HybridTrackPlayerSpecSwift>(cppType);
-    #ifdef NITRO_DEBUG
-    if (swiftWrapper == nullptr) [[unlikely]] {
-      throw std::runtime_error("Class \"HybridTrackPlayerSpec\" is not implemented in Swift!");
-    }
-    #endif
-    QueuePlayer::HybridTrackPlayerSpec_cxx& swiftPart = swiftWrapper->getSwiftPart();
-    return swiftPart.toUnsafe();
   }
   
   // pragma MARK: std::function<void(const VisualizerFrame& /* frame */)>

@@ -73,6 +73,26 @@ class TrackPlayerReadersTest {
     dispose()
   }
 
+  @Test
+  fun `video output follows video audio transitions and clearing the queue`() {
+    val track = TrackItem(
+      id = null, url = "file:///queue-player-test/video.mp4",
+      title = null, artist = null, album = null, duration = null, artworkUrl = null,
+      extras = null, replayGainTrackGain = null, replayGainTrackPeak = null,
+      replayGainAlbumGain = null, replayGainAlbumPeak = null, isVideo = true)
+    val outputs = mutableListOf<androidx.media3.exoplayer.ExoPlayer?>()
+    val id = player.videoOutputListeners.add { outputs.add(it) }
+    player.setQueueInternal(listOf(track, track.copy(isVideo = false)))
+    assertEquals(player.player, outputs.last())
+    player.currentTrackIndex = 1
+    assertEquals(null, outputs.last())
+    player.currentTrackIndex = 0
+    assertEquals(player.player, outputs.last())
+    player.clearQueueInternal()
+    assertEquals(null, outputs.last())
+    player.videoOutputListeners.remove(id)
+  }
+
   // --- Remote controls
 
   @Test

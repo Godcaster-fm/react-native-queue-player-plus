@@ -66,6 +66,8 @@ namespace margelo::nitro::queueplayer { enum class EvictionPolicy; }
 namespace margelo::nitro::queueplayer { class HybridCastManagerSpec; }
 // Forward declaration of `HybridEqualizerSpec` to properly resolve imports.
 namespace margelo::nitro::queueplayer { class HybridEqualizerSpec; }
+// Forward declaration of `HybridQueueVideoViewSpec` to properly resolve imports.
+namespace margelo::nitro::queueplayer { class HybridQueueVideoViewSpec; }
 // Forward declaration of `HybridTrackPlayerSpec` to properly resolve imports.
 namespace margelo::nitro::queueplayer { class HybridTrackPlayerSpec; }
 // Forward declaration of `HybridVisualizerSpec` to properly resolve imports.
@@ -183,6 +185,7 @@ namespace margelo::nitro::queueplayer { struct VoiceVocabulary; }
 #include "EvictionPolicy.hpp"
 #include "HybridCastManagerSpec.hpp"
 #include "HybridEqualizerSpec.hpp"
+#include "HybridQueueVideoViewSpec.hpp"
 #include "HybridTrackPlayerSpec.hpp"
 #include "HybridVisualizerSpec.hpp"
 #include "LookaheadCacheConfig.hpp"
@@ -253,6 +256,8 @@ namespace margelo::nitro::queueplayer { struct VoiceVocabulary; }
 namespace QueuePlayer { class HybridCastManagerSpec_cxx; }
 // Forward declaration of `HybridEqualizerSpec_cxx` to properly resolve imports.
 namespace QueuePlayer { class HybridEqualizerSpec_cxx; }
+// Forward declaration of `HybridQueueVideoViewSpec_cxx` to properly resolve imports.
+namespace QueuePlayer { class HybridQueueVideoViewSpec_cxx; }
 // Forward declaration of `HybridTrackPlayerSpec_cxx` to properly resolve imports.
 namespace QueuePlayer { class HybridTrackPlayerSpec_cxx; }
 // Forward declaration of `HybridVisualizerSpec_cxx` to properly resolve imports.

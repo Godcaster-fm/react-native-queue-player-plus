@@ -62,6 +62,8 @@ namespace margelo::nitro::queueplayer { enum class EvictionPolicy; }
 namespace margelo::nitro::queueplayer { class HybridCastManagerSpec; }
 // Forward declaration of `HybridEqualizerSpec` to properly resolve imports.
 namespace margelo::nitro::queueplayer { class HybridEqualizerSpec; }
+// Forward declaration of `HybridQueueVideoViewSpec` to properly resolve imports.
+namespace margelo::nitro::queueplayer { class HybridQueueVideoViewSpec; }
 // Forward declaration of `HybridTrackPlayerSpec` to properly resolve imports.
 namespace margelo::nitro::queueplayer { class HybridTrackPlayerSpec; }
 // Forward declaration of `HybridVisualizerSpec` to properly resolve imports.
@@ -138,6 +140,8 @@ namespace margelo::nitro::queueplayer { struct VisualizerFrame; }
 namespace QueuePlayer { class HybridCastManagerSpec_cxx; }
 // Forward declaration of `HybridEqualizerSpec_cxx` to properly resolve imports.
 namespace QueuePlayer { class HybridEqualizerSpec_cxx; }
+// Forward declaration of `HybridQueueVideoViewSpec_cxx` to properly resolve imports.
+namespace QueuePlayer { class HybridQueueVideoViewSpec_cxx; }
 // Forward declaration of `HybridTrackPlayerSpec_cxx` to properly resolve imports.
 namespace QueuePlayer { class HybridTrackPlayerSpec_cxx; }
 // Forward declaration of `HybridVisualizerSpec_cxx` to properly resolve imports.
@@ -170,6 +174,7 @@ namespace QueuePlayer { class HybridVisualizerSpec_cxx; }
 #include "EvictionPolicy.hpp"
 #include "HybridCastManagerSpec.hpp"
 #include "HybridEqualizerSpec.hpp"
+#include "HybridQueueVideoViewSpec.hpp"
 #include "HybridTrackPlayerSpec.hpp"
 #include "HybridVisualizerSpec.hpp"
 #include "MediaSearchOrigin.hpp"
@@ -693,6 +698,45 @@ namespace margelo::nitro::queueplayer::bridge::swift {
   inline Result_std__vector_EqualizerPreset__ create_Result_std__vector_EqualizerPreset__(const std::exception_ptr& error) noexcept {
     return Result<std::vector<EqualizerPreset>>::withError(error);
   }
+
+  // pragma MARK: std::shared_ptr<HybridTrackPlayerSpec>
+  /**
+   * Specialized version of `std::shared_ptr<HybridTrackPlayerSpec>`.
+   */
+  using std__shared_ptr_HybridTrackPlayerSpec_ = std::shared_ptr<HybridTrackPlayerSpec>;
+  std::shared_ptr<HybridTrackPlayerSpec> create_std__shared_ptr_HybridTrackPlayerSpec_(void* NON_NULL swiftUnsafePointer) noexcept;
+  void* NON_NULL get_std__shared_ptr_HybridTrackPlayerSpec_(std__shared_ptr_HybridTrackPlayerSpec_ cppType);
+
+  // pragma MARK: std::weak_ptr<HybridTrackPlayerSpec>
+  using std__weak_ptr_HybridTrackPlayerSpec_ = std::weak_ptr<HybridTrackPlayerSpec>;
+  inline std__weak_ptr_HybridTrackPlayerSpec_ weakify_std__shared_ptr_HybridTrackPlayerSpec_(const std::shared_ptr<HybridTrackPlayerSpec>& strong) noexcept { return strong; }
+
+  // pragma MARK: std::optional<std::shared_ptr<HybridTrackPlayerSpec>>
+  /**
+   * Specialized version of `std::optional<std::shared_ptr<HybridTrackPlayerSpec>>`.
+   */
+  using std__optional_std__shared_ptr_HybridTrackPlayerSpec__ = std::optional<std::shared_ptr<HybridTrackPlayerSpec>>;
+  inline std::optional<std::shared_ptr<HybridTrackPlayerSpec>> create_std__optional_std__shared_ptr_HybridTrackPlayerSpec__(const std::shared_ptr<HybridTrackPlayerSpec>& value) noexcept {
+    return std::optional<std::shared_ptr<HybridTrackPlayerSpec>>(value);
+  }
+  inline bool has_value_std__optional_std__shared_ptr_HybridTrackPlayerSpec__(const std::optional<std::shared_ptr<HybridTrackPlayerSpec>>& optional) noexcept {
+    return optional.has_value();
+  }
+  inline std::shared_ptr<HybridTrackPlayerSpec> get_std__optional_std__shared_ptr_HybridTrackPlayerSpec__(const std::optional<std::shared_ptr<HybridTrackPlayerSpec>>& optional) noexcept {
+    return optional.value();
+  }
+
+  // pragma MARK: std::shared_ptr<HybridQueueVideoViewSpec>
+  /**
+   * Specialized version of `std::shared_ptr<HybridQueueVideoViewSpec>`.
+   */
+  using std__shared_ptr_HybridQueueVideoViewSpec_ = std::shared_ptr<HybridQueueVideoViewSpec>;
+  std::shared_ptr<HybridQueueVideoViewSpec> create_std__shared_ptr_HybridQueueVideoViewSpec_(void* NON_NULL swiftUnsafePointer) noexcept;
+  void* NON_NULL get_std__shared_ptr_HybridQueueVideoViewSpec_(std__shared_ptr_HybridQueueVideoViewSpec_ cppType);
+
+  // pragma MARK: std::weak_ptr<HybridQueueVideoViewSpec>
+  using std__weak_ptr_HybridQueueVideoViewSpec_ = std::weak_ptr<HybridQueueVideoViewSpec>;
+  inline std__weak_ptr_HybridQueueVideoViewSpec_ weakify_std__shared_ptr_HybridQueueVideoViewSpec_(const std::shared_ptr<HybridQueueVideoViewSpec>& strong) noexcept { return strong; }
   
   // pragma MARK: std::unordered_map<std::string, std::string>
   /**
@@ -1701,18 +1745,6 @@ namespace margelo::nitro::queueplayer::bridge::swift {
   inline Func_void_std__optional_std__variant_nitro__NullType__NowPlayingFormat___Wrapper wrap_Func_void_std__optional_std__variant_nitro__NullType__NowPlayingFormat__(Func_void_std__optional_std__variant_nitro__NullType__NowPlayingFormat__ value) noexcept {
     return Func_void_std__optional_std__variant_nitro__NullType__NowPlayingFormat___Wrapper(std::move(value));
   }
-  
-  // pragma MARK: std::shared_ptr<HybridTrackPlayerSpec>
-  /**
-   * Specialized version of `std::shared_ptr<HybridTrackPlayerSpec>`.
-   */
-  using std__shared_ptr_HybridTrackPlayerSpec_ = std::shared_ptr<HybridTrackPlayerSpec>;
-  std::shared_ptr<HybridTrackPlayerSpec> create_std__shared_ptr_HybridTrackPlayerSpec_(void* NON_NULL swiftUnsafePointer) noexcept;
-  void* NON_NULL get_std__shared_ptr_HybridTrackPlayerSpec_(std__shared_ptr_HybridTrackPlayerSpec_ cppType);
-  
-  // pragma MARK: std::weak_ptr<HybridTrackPlayerSpec>
-  using std__weak_ptr_HybridTrackPlayerSpec_ = std::weak_ptr<HybridTrackPlayerSpec>;
-  inline std__weak_ptr_HybridTrackPlayerSpec_ weakify_std__shared_ptr_HybridTrackPlayerSpec_(const std::shared_ptr<HybridTrackPlayerSpec>& strong) noexcept { return strong; }
   
   // pragma MARK: Result<std::shared_ptr<Promise<std::vector<TrackItem>>>>
   using Result_std__shared_ptr_Promise_std__vector_TrackItem____ = Result<std::shared_ptr<Promise<std::vector<TrackItem>>>>;

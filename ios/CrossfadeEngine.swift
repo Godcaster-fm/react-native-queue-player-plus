@@ -105,6 +105,8 @@ final class CrossfadeEngine: PlaybackEngine {
   private(set) var currentRoleIsA: Bool = true
 
   /// Leading leg — currently audible.
+  var videoPlayer: AVPlayer { fadeInFlight ? standbyPlayer : leadingPlayer }
+
   var leadingPlayer: AVPlayer { currentRoleIsA ? playerA : playerB }
 
   /// Standby leg — prerolls the next queue item ahead of fade-start.

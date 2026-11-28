@@ -333,6 +333,21 @@ class TrackPlayer : HybridTrackPlayerSpec(), PlaybackEngineDelegate {
   @Volatile
   @VisibleForTesting
   internal var currentTrackIndex: Int = -1
+    set(value) {
+      field = value
+      refreshVideoOutput()
+    }
+
+  internal val videoOutputListeners = ListenerRegistry<(ExoPlayer?) -> Unit>()
+
+  internal fun refreshVideoOutput() {
+    if (videoOutputListeners.isEmpty) return
+    val output = if (configured && tracks.getOrNull(currentTrackIndex)?.isVideo == true) {
+      val engine = serviceBinder?.engine
+      (engine as? CrossfadeEngine)?.videoPlayer ?: engine?.mediaSessionPlayer
+    } else null
+    videoOutputListeners.forEach { it(output) }
+  }
 
   @Volatile
   @VisibleForTesting
@@ -524,6 +539,7 @@ class TrackPlayer : HybridTrackPlayerSpec(), PlaybackEngineDelegate {
 
     override fun onServiceDisconnected(name: ComponentName?) {
       serviceBinder = null
+      refreshVideoOutput()
       serviceReady = CompletableDeferred()
       // Intentionally NOT clearing `lastSeenBinderInstanceId` here —
       // the next `onServiceConnected` compares against the prior id
@@ -1132,6 +1148,7 @@ class TrackPlayer : HybridTrackPlayerSpec(), PlaybackEngineDelegate {
     // interval skip-forward obeys the same clamp as a JS seekTo.
     binder.setClampSeekToBuffered(newConfig.clampSeekToBuffered == true)
     configured = true
+    refreshVideoOutput()
     // configurePlayer always rebuilds the default GaplessEngine, so the mode
     // state must reset to match. Otherwise getPlaybackMode() keeps reporting a
     // stale crossfade selection after a clean-slate reconfigure while the
@@ -1379,6 +1396,7 @@ class TrackPlayer : HybridTrackPlayerSpec(), PlaybackEngineDelegate {
     }
     boundContext = null
     serviceBinder = null
+    refreshVideoOutput()
     serviceReady = CompletableDeferred()
     // Persist `config` + `repeatModeState` + `lookaheadConfig`
     // across destroy → configure so a consumer who set custom
@@ -1441,6 +1459,7 @@ class TrackPlayer : HybridTrackPlayerSpec(), PlaybackEngineDelegate {
     // would splice the next delta onto the queue this just dropped. Moving
     // the revision past the next emit's value is what a subscriber reads as
     // a missed event, and re-reads.
+    refreshVideoOutput()
     queueRevision += 1
     currentTrackIndex = -1
     currentTrackSource = null
@@ -2784,6 +2803,7 @@ class TrackPlayer : HybridTrackPlayerSpec(), PlaybackEngineDelegate {
       )
     }
     service.swapEngine(newEngine)
+    refreshVideoOutput()
     // No explicit `player` refresh needed — `player` is a computed
     // accessor that reads through `serviceBinder.engine.mediaSessionPlayer`
     // every call, so the next transport call resolves against the
@@ -3355,6 +3375,7 @@ class TrackPlayer : HybridTrackPlayerSpec(), PlaybackEngineDelegate {
     movedTo: Int = -1,
     order: List<Int> = emptyList()
   ) {
+    refreshVideoOutput()
     queueRevision += 1
     val delta = QueueChangeDelta(
       revision = queueRevision.toDouble(),
@@ -4105,6 +4126,7 @@ class TrackPlayer : HybridTrackPlayerSpec(), PlaybackEngineDelegate {
     // New active track => new milestone playthrough (the matching
     // structural transition echo is deduped in handleMediaItemTransition).
     milestoneTracker.reset()
+    refreshVideoOutput()
     trackChangeListeners.forEach {
       it(track, incomingIndex.toDouble(), TrackChangeReason.AUTO_ADVANCE, null)
     }
@@ -4153,6 +4175,7 @@ class TrackPlayer : HybridTrackPlayerSpec(), PlaybackEngineDelegate {
     val track = tracks[revertedIndex]
     currentTrackSource = classifyTrackSource(track.url, ::servedFromCache)
     pendingTrackChangeReason = null
+    refreshVideoOutput()
     trackChangeListeners.forEach {
       it(track, revertedIndex.toDouble(), TrackChangeReason.CROSSFADE_CANCELLED, null)
     }
@@ -4217,6 +4240,7 @@ class TrackPlayer : HybridTrackPlayerSpec(), PlaybackEngineDelegate {
    * QUEUE_END) and indirectly via [emitStateIfChanged].
    */
   private fun emitState(state: PlayerState, reason: StateChangeReason): Boolean {
+    refreshVideoOutput()
     if (state == lastReportedState) return false
     lastReportedState = state
     // Once the track actually plays, a later STATE_BUFFERING is a mid-playback
@@ -4253,6 +4277,7 @@ class TrackPlayer : HybridTrackPlayerSpec(), PlaybackEngineDelegate {
     // reclassifies the source or recomputes the skip capability the
     // way handleMediaItemTransition does for a local advance.
     currentTrackSource = classifyTrackSource(track.url, ::servedFromCache)
+    refreshVideoOutput()
     trackChangeListeners.forEach { it(track, index.toDouble(), TrackChangeReason.AUTO_ADVANCE, null) }
     recomputeCapabilities()
   }
@@ -4382,6 +4407,7 @@ class TrackPlayer : HybridTrackPlayerSpec(), PlaybackEngineDelegate {
       // until it reaches a playing state, and it starts not-fully-buffered.
       hasStartedPlaying = false
       recomputeFullyBuffered()
+      refreshVideoOutput()
       trackChangeListeners.forEach { it(track, currentTrackIndex.toDouble(), translated, transitionGapMs) }
     }
 

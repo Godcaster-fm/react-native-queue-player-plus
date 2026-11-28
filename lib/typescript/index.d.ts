@@ -12,4 +12,6 @@ export { EQ_BAND_COUNT, EQ_BAND_FREQUENCIES_HZ, EQ_FLAT_PRESET_NAME, EQ_GAIN_MAX
 export { applyQueueDelta } from './queueDelta';
 export * from './hooks';
 export * as Cast from './cast';
+export { Video } from './Video';
+export type { VideoProps } from './Video';
 //# sourceMappingURL=index.d.ts.map

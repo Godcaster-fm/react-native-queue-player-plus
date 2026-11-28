@@ -54,7 +54,9 @@ class TrackPlayer: HybridTrackPlayerSpec {
   /// surface; `player` is read directly only for the gapless-specific KVO
   /// (`installGaplessObservers`, `installEventObservers`) and for scalars the
   /// engine does not expose (`currentTime`, `timeControlStatus`).
-  internal var engine: PlaybackEngine?
+  internal var engine: PlaybackEngine? {
+    didSet { refreshVideoOutput() }
+  }
 
   /// Authoritative queue state — two parallel arrays (`tracks` +
   /// `queueItemIds`) owned by `QueueState` so the type system
@@ -78,7 +80,10 @@ class TrackPlayer: HybridTrackPlayerSpec {
 
   /// Index into `tracks` of the currently-playing item. -1 when empty
   /// or before the first play. Surfaced to JS via getCurrentTrackIndex.
-  internal var currentTrackIndex: Int = -1
+  internal var currentTrackIndex: Int = -1 {
+    didSet { refreshVideoOutput() }
+  }
+  internal let videoOutputListeners = ListenerRegistry<(AVPlayer?) -> Void>()
 
   /// Most recent PlayerConfig passed in via configure(). Defaults are
   /// empty — no custom headers, default UA. Used by AVQueueBuilder

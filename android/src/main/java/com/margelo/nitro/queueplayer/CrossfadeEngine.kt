@@ -816,6 +816,8 @@ internal class CrossfadeEngine(
    * during a fade the leading leg's `isPlaying` is the audible
    * truth (the standby is also playing but at a fading-in volume).
    */
+  internal val videoPlayer: ExoPlayer get() = activePlayer
+
   private val activePlayer: ExoPlayer
     get() = if (fadeJob?.isActive == true) standbyPlayer else leadingPlayer
 

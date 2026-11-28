@@ -1,0 +1,10 @@
+{
+  "uiViewClassName": "QueueVideoView",
+  "supportsRawText": false,
+  "bubblingEventTypes": {},
+  "directEventTypes": {},
+  "validAttributes": {
+    "player": true,
+    "hybridRef": true
+  }
+}

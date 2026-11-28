@@ -47,6 +47,7 @@ extension TrackPlayer {
     movedTo: Int = -1,
     order: [Int] = []
   ) {
+    refreshVideoOutput()
     self.queueRevision += 1
     let delta = QueueChangeDelta(
       revision: Double(self.queueRevision),
