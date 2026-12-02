@@ -13,7 +13,7 @@ const NativeVideo = getHostComponent<QueueVideoViewProps, {}>(
 );
 
 export interface VideoProps extends ViewProps {
-  /** Show transport controls matching the player's remote controls. Default true. */
+  /** Show track navigation, play/pause, and configured interval controls. Default true. */
   controls?: boolean;
   /** Receives rejected transport actions. Defaults to logging a warning. */
   onControlError?: (error: unknown) => void;
@@ -47,12 +47,9 @@ function VideoControls({ onControlError }: Pick<VideoProps, 'onControlError'>) {
       else console.warn('Video control failed', error);
     }
   };
-  const skip = (forward: boolean) => {
+  const jump = (forward: boolean) => {
     // Read at press time as options and position may change between renders.
     const current = player.getRemoteControls();
-    if (current.skipMode === 'track') {
-      return forward ? player.skipToNext() : player.skipToPrevious();
-    }
     const { position, duration } = player.getProgress();
     const target = Math.max(0, position + (forward
       ? current.forwardJumpInterval : -current.backwardJumpInterval));
@@ -75,13 +72,13 @@ function VideoControls({ onControlError }: Pick<VideoProps, 'onControlError'>) {
 
   return (
     <View style={styles.controls}>
-      {button(interval ? `Back ${options.backwardJumpInterval}s` : 'Previous',
-        () => skip(false), !interval && !canSkipPrevious)}
+      {button('Previous', () => player.skipToPrevious(), !canSkipPrevious)}
+      {interval && button(`Back ${options.backwardJumpInterval}s`, () => jump(false))}
       {button(playing ? 'Pause' : 'Play', () =>
         player.getState() === 'playing' || player.getState() === 'buffering'
           ? player.pause() : player.play())}
-      {button(interval ? `Forward ${options.forwardJumpInterval}s` : 'Next',
-        () => skip(true), !interval && !canSkipNext)}
+      {interval && button(`Forward ${options.forwardJumpInterval}s`, () => jump(true))}
+      {button('Next', () => player.skipToNext(), !canSkipNext)}
     </View>
   );
 }
@@ -105,7 +102,7 @@ const styles = StyleSheet.create({
   container: { backgroundColor: 'black', overflow: 'hidden' },
   controls: {
     position: 'absolute', bottom: 0, left: 0, right: 0,
-    flexDirection: 'row', justifyContent: 'space-evenly', alignItems: 'center',
+    flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-evenly', alignItems: 'center',
     backgroundColor: 'rgba(0, 0, 0, 0.65)',
   },
   button: { minHeight: 48, minWidth: 48, padding: 12, justifyContent: 'center' },

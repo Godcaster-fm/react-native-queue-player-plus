@@ -123,3 +123,28 @@ test('rejected transport actions reach onControlError', async () => {
   await act(async () => { control('Play').props.onPress(); });
   expect(onControlError).toHaveBeenCalledWith(error);
 });
+
+test.each(['track', 'interval'] as const)('%s mode keeps track controls synchronized with skip capabilities', async (skipMode) => {
+  jest.mocked(getTrackPlayer().getRemoteControls).mockReturnValue({
+    skipMode, forwardJumpInterval: 30, backwardJumpInterval: 10,
+  });
+  await act(async () => { renderer = create(<Video />); });
+  expect(control('Previous').props.accessibilityState.disabled).toBe(true);
+  expect(control('Next').props.disabled).toBe(false);
+  await act(async () => { control('Next').props.onPress(); });
+  expect(getTrackPlayer().skipToNext).toHaveBeenCalledTimes(1);
+  const listener = jest.mocked(getTrackPlayer().onSkipCapabilityChange).mock.calls[0][0];
+  act(() => listener({ canSkipPrevious: true, canSkipNext: false }));
+  expect(control('Previous').props.disabled).toBe(false);
+  expect(control('Next').props.accessibilityState.disabled).toBe(true);
+  await act(async () => { control('Previous').props.onPress(); });
+  expect(getTrackPlayer().skipToPrevious).toHaveBeenCalledTimes(1);
+  expect(getTrackPlayer().seekTo).not.toHaveBeenCalled();
+  act(() => listener({ canSkipPrevious: false, canSkipNext: false }));
+  expect(control('Previous').props.disabled).toBe(true);
+  expect(control('Next').props.disabled).toBe(true);
+  if (skipMode === 'interval') {
+    expect(control('Back 10s').props.disabled).toBe(false);
+    expect(control('Forward 30s').props.disabled).toBe(false);
+  }
+});
