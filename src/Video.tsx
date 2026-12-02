@@ -48,9 +48,11 @@ function VideoControls({ onControlError, onInteractionChange, onActivity }: Pick
     onActivity();
     try {
       await action();
+      return true;
     } catch (error) {
       if (onControlError) onControlError(error);
       else console.warn('Video control failed', error);
+      return false;
     }
   };
   const jump = (forward: boolean) => {
@@ -80,7 +82,7 @@ function VideoControls({ onControlError, onInteractionChange, onActivity }: Pick
 
   return (
     <View style={styles.controls}>
-      <VideoScrubber onInteractionChange={onInteractionChange} onSeek={seconds => { void run(() => player.seekTo(seconds)); }} />
+      <VideoScrubber onInteractionChange={onInteractionChange} onSeek={seconds => run(() => player.seekTo(seconds))} />
       <View style={styles.transport}>
       {button('previous', 'Previous', () => player.skipToPrevious(), !canSkipPrevious)}
       {interval && button('back', `Back ${options.backwardJumpInterval}s`, () => jump(false), false, options.backwardJumpInterval)}

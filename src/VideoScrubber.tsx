@@ -13,12 +13,14 @@ function timeLabel(seconds: number): string {
 }
 
 export function VideoScrubber({ onSeek, onInteractionChange }: {
-  onSeek: (seconds: number) => void;
+  onSeek: (seconds: number) => Promise<boolean>;
   onInteractionChange: (active: boolean) => void;
 }) {
   const player = getTrackPlayer();
   const [progress, setProgress] = useState(() => player.getProgress());
   const [preview, setPreview] = useState<number | null>(null);
+  const [pendingPosition, setPendingPosition] = useState<number | null>(null);
+  const pendingSeek = useRef<{ position: number; expiresAt: number } | null>(null);
   const width = useRef(0);
   const dragging = useRef(false);
   const startIndex = useRef(-1);
@@ -26,8 +28,22 @@ export function VideoScrubber({ onSeek, onInteractionChange }: {
   useEffect(() => {
     // Progress events only fire during playback. Polling also picks up duration
     // discovery and external seeks while paused, without changing playback.
-    const timer = setInterval(() => setProgress(player.getProgress()), 500);
-    return () => clearInterval(timer);
+    const timer = setInterval(() => {
+      const next = player.getProgress();
+      setProgress(next);
+      const pending = pendingSeek.current;
+      // Native seek promises may resolve before the playhead has moved. Keep
+      // the optimistic position until progress confirms it (allow seek rounding).
+      if (pending && (Math.abs(next.position - pending.position) <= 1 ||
+          Date.now() >= pending.expiresAt || !Number.isFinite(next.duration) || next.duration <= 0)) {
+        pendingSeek.current = null;
+        setPendingPosition(null);
+      }
+    }, 500);
+    return () => {
+      clearInterval(timer);
+      pendingSeek.current = null;
+    };
   }, [player]);
 
   const duration = progress.duration;
@@ -40,7 +56,7 @@ export function VideoScrubber({ onSeek, onInteractionChange }: {
 
   if (!seekable) return null;
   const clamp = (value: number) => Math.max(0, Math.min(duration, value));
-  const position = clamp(preview ?? (Number.isFinite(progress.position) ? progress.position : 0));
+  const position = clamp(preview ?? pendingPosition ?? (Number.isFinite(progress.position) ? progress.position : 0));
   const fraction = position / duration;
   const target = (event: GestureResponderEvent) =>
     width.current > 0 ? clamp(event.nativeEvent.locationX / width.current * duration) : null;
@@ -54,7 +70,23 @@ export function VideoScrubber({ onSeek, onInteractionChange }: {
     // a seek calculated against the old track's timeline.
     const current = player.getProgress();
     if (!Number.isFinite(current.duration) || current.duration <= 0) return;
-    onSeek(Math.max(0, Math.min(current.duration, seconds)));
+    const pending = {
+      position: Math.max(0, Math.min(current.duration, seconds)),
+      expiresAt: Date.now() + 5000,
+    };
+    pendingSeek.current = pending;
+    setPendingPosition(pending.position);
+    const failed = () => {
+      // An older seek must not clear a newer seek's preview, or update after
+      // unmount. Failed seeks fall back to the actual native playhead.
+      if (pendingSeek.current !== pending) return;
+      pendingSeek.current = null;
+      setProgress(player.getProgress());
+      setPendingPosition(null);
+    };
+    void onSeek(pending.position).then(success => {
+      if (!success) failed();
+    }, failed);
   };
 
   return (

@@ -289,3 +289,56 @@ test('changing videos restores controls and resets their timeout', async () => {
     jest.useRealTimers();
   }
 });
+
+test.each([25, 100])('scrubber holds seek target %s until native progress catches up', async destination => {
+  jest.useFakeTimers();
+  try {
+    let finishSeek!: () => void;
+    jest.mocked(getTrackPlayer().seekTo).mockImplementation(() => new Promise<void>(resolve => { finishSeek = resolve; }));
+    await act(async () => { renderer = create(<Video />); });
+    act(() => scrubber().props.onLayout({ nativeEvent: { layout: { width: 200 } } }));
+    act(() => scrubber().props.onResponderGrant(touch(destination * 2)));
+    act(() => scrubber().props.onResponderRelease(touch(destination * 2)));
+    expect(scrubber().props.accessibilityValue.now).toBe(destination);
+    act(() => jest.advanceTimersByTime(500));
+    expect(scrubber().props.accessibilityValue.now).toBe(destination);
+    // Completion alone is not proof that getProgress has caught up.
+    await act(async () => { finishSeek(); });
+    act(() => jest.advanceTimersByTime(500));
+    expect(scrubber().props.accessibilityValue.now).toBe(destination);
+    jest.mocked(getTrackPlayer().getProgress).mockReturnValue({ position: destination, duration: 100, buffered: 0 });
+    act(() => jest.advanceTimersByTime(500));
+    expect(scrubber().props.accessibilityValue.now).toBe(destination);
+    jest.mocked(getTrackPlayer().getProgress).mockReturnValue({ position: destination - 2, duration: 100, buffered: 0 });
+    act(() => jest.advanceTimersByTime(500));
+    expect(scrubber().props.accessibilityValue.now).toBe(destination - 2);
+  } finally {
+    act(() => renderer.unmount());
+    jest.useRealTimers();
+  }
+});
+
+test('a failed seek restores native progress and reports the error', async () => {
+  const error = new Error('Seek failed');
+  const onControlError = jest.fn();
+  jest.mocked(getTrackPlayer().seekTo).mockRejectedValue(error);
+  await act(async () => { renderer = create(<Video onControlError={onControlError} />); });
+  act(() => scrubber().props.onLayout({ nativeEvent: { layout: { width: 200 } } }));
+  act(() => scrubber().props.onResponderGrant(touch(50)));
+  await act(async () => { scrubber().props.onResponderRelease(touch(50)); });
+  expect(scrubber().props.accessibilityValue.now).toBe(95);
+  expect(onControlError).toHaveBeenCalledWith(error);
+});
+
+test('a previous failed seek cannot clear a newer seek target', async () => {
+  let failFirst!: (error: Error) => void;
+  jest.mocked(getTrackPlayer().seekTo).mockImplementationOnce(() => new Promise<void>((_, reject) => { failFirst = reject; }));
+  await act(async () => { renderer = create(<Video onControlError={() => {}} />); });
+  act(() => scrubber().props.onLayout({ nativeEvent: { layout: { width: 200 } } }));
+  act(() => scrubber().props.onResponderGrant(touch(50)));
+  act(() => scrubber().props.onResponderRelease(touch(50)));
+  act(() => scrubber().props.onResponderGrant(touch(100)));
+  await act(async () => { scrubber().props.onResponderRelease(touch(100)); });
+  await act(async () => { failFirst(new Error('Old seek failed')); });
+  expect(scrubber().props.accessibilityValue.now).toBe(50);
+});
