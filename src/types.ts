@@ -558,7 +558,7 @@ export type StateChangeReason =
 export interface PlayerProgress {
   /** Seconds from start of the current track. 0 when no track active. */
   position: number;
-  /** Seconds. 0 when duration is unknown or no track active. */
+  /** Seconds. 0 for live/unknown-duration media or when no track is active. */
   duration: number;
   /** Seconds buffered ahead of `position`. 0 when unknown. */
   buffered: number;

@@ -55,6 +55,10 @@ capabilities report that navigation is unavailable. In interval mode,
 `setRemoteControls` also adds backward/forward jumps using the configured intervals. Remote setting changes appear within
 half a second. Pass `controls={false}` to supply your own controls, and
 `onControlError` to handle failed button actions (otherwise they log a warning).
+Videos with a known, finite duration also show a time scrubber with elapsed and
+total time. Tap or drag to seek; screen readers can adjust in 10-second steps.
+Live and unknown-duration videos hide the scrubber. Rebuild Android to include
+the live-duration detection (including live HLS DVR windows).
 The viewer does not start playback automatically. Unmounting it detaches the picture without stopping playback.
 Mount one viewer at a time. Video playback requires a format supported by the
 platform's native decoder; `isVideo` identifies the track, it does not convert it.

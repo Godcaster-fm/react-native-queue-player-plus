@@ -5,6 +5,7 @@ import { getTrackPlayer } from './clients';
 import { useActiveTrack } from './hooks/useActiveTrack';
 import { useCanSkip } from './hooks/useCanSkip';
 import { usePlaybackState } from './hooks/usePlaybackState';
+import { VideoScrubber } from './VideoScrubber';
 import { VideoControlIcon, type VideoControlIconName } from './VideoControlIcon';
 import type { QueueVideoViewProps } from './QueueVideoView.nitro';
 
@@ -73,6 +74,8 @@ function VideoControls({ onControlError }: Pick<VideoProps, 'onControlError'>) {
 
   return (
     <View style={styles.controls}>
+      <VideoScrubber onSeek={seconds => { void run(() => player.seekTo(seconds)); }} />
+      <View style={styles.transport}>
       {button('previous', 'Previous', () => player.skipToPrevious(), !canSkipPrevious)}
       {interval && button('back', `Back ${options.backwardJumpInterval}s`, () => jump(false), false, options.backwardJumpInterval)}
       {button(playing ? 'pause' : 'play', playing ? 'Pause' : 'Play', () =>
@@ -80,6 +83,7 @@ function VideoControls({ onControlError }: Pick<VideoProps, 'onControlError'>) {
           ? player.pause() : player.play())}
       {interval && button('forward', `Forward ${options.forwardJumpInterval}s`, () => jump(true), false, options.forwardJumpInterval)}
       {button('next', 'Next', () => player.skipToNext(), !canSkipNext)}
+      </View>
     </View>
   );
 }
@@ -88,13 +92,13 @@ function VideoControls({ onControlError }: Pick<VideoProps, 'onControlError'>) {
  * Give the view a size using style. Renders nothing for audio/empty queues.
  */
 export function Video({ controls = true, onControlError, style, children, ...props }: VideoProps) {
-  const { track } = useActiveTrack();
+  const { track, index } = useActiveTrack();
   if (track?.isVideo !== true) return null;
   return (
     <View {...props} style={[styles.container, style]}>
       <NativeVideo style={StyleSheet.absoluteFill} player={getTrackPlayer()} />
       {children}
-      {controls && <VideoControls onControlError={onControlError} />}
+      {controls && <VideoControls key={`${index}:${track.url}`} onControlError={onControlError} />}
     </View>
   );
 }
@@ -103,8 +107,10 @@ const styles = StyleSheet.create({
   container: { backgroundColor: 'black', overflow: 'hidden' },
   controls: {
     position: 'absolute', bottom: 0, left: 0, right: 0,
-    flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-evenly', alignItems: 'center',
     backgroundColor: 'rgba(0, 0, 0, 0.65)',
+  },
+  transport: {
+    flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-evenly', alignItems: 'center',
   },
   button: { minHeight: 48, minWidth: 48, padding: 10, justifyContent: 'center', alignItems: 'center' },
   dimmed: { opacity: 0.4 },

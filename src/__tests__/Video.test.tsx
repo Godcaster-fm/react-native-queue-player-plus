@@ -148,3 +148,67 @@ test.each(['track', 'interval'] as const)('%s mode keeps track controls synchron
     expect(control('Forward 30s').props.disabled).toBe(false);
   }
 });
+
+const scrubber = () => renderer.root.findAll(node =>
+  node.props.accessibilityRole === 'adjustable')[0];
+const touch = (locationX: number) => ({ nativeEvent: { locationX } });
+
+test.each([0, -1, Infinity, NaN])('hides the scrubber for live or unknown duration %s', async duration => {
+  jest.mocked(getTrackPlayer().getProgress).mockReturnValue({ position: 0, duration, buffered: 0 });
+  await act(async () => { renderer = create(<Video />); });
+  expect(scrubber()).toBeUndefined();
+});
+
+test('scrubbing previews time and seeks once on release, clamped to the duration', async () => {
+  await act(async () => { renderer = create(<Video />); });
+  expect(scrubber().props.accessibilityValue.text).toBe('1:35 of 1:40');
+  act(() => scrubber().props.onLayout({ nativeEvent: { layout: { width: 200 } } }));
+  act(() => scrubber().props.onResponderGrant(touch(50)));
+  expect(scrubber().props.accessibilityValue.now).toBe(25);
+  act(() => scrubber().props.onResponderMove(touch(100)));
+  expect(scrubber().props.accessibilityValue.now).toBe(50);
+  expect(getTrackPlayer().seekTo).not.toHaveBeenCalled();
+  await act(async () => { scrubber().props.onResponderRelease(touch(250)); });
+  expect(getTrackPlayer().seekTo).toHaveBeenCalledTimes(1);
+  expect(getTrackPlayer().seekTo).toHaveBeenLastCalledWith(100);
+});
+
+test('cancelled scrubs and a source becoming live do not seek', async () => {
+  await act(async () => { renderer = create(<Video />); });
+  act(() => scrubber().props.onLayout({ nativeEvent: { layout: { width: 200 } } }));
+  act(() => scrubber().props.onResponderGrant(touch(50)));
+  act(() => scrubber().props.onResponderTerminate());
+  expect(scrubber().props.accessibilityValue.now).toBe(95);
+  expect(getTrackPlayer().seekTo).not.toHaveBeenCalled();
+  act(() => scrubber().props.onResponderGrant(touch(50)));
+  jest.mocked(getTrackPlayer().getProgress).mockReturnValue({ position: 0, duration: 0, buffered: 0 });
+  await act(async () => { scrubber().props.onResponderRelease(touch(100)); });
+  expect(getTrackPlayer().seekTo).not.toHaveBeenCalled();
+});
+
+test('screen readers can seek with increment and decrement actions', async () => {
+  await act(async () => { renderer = create(<Video />); });
+  await act(async () => { scrubber().props.onAccessibilityAction({ nativeEvent: { actionName: 'increment' } }); });
+  expect(getTrackPlayer().seekTo).toHaveBeenLastCalledWith(100);
+  await act(async () => { scrubber().props.onAccessibilityAction({ nativeEvent: { actionName: 'decrement' } }); });
+  expect(getTrackPlayer().seekTo).toHaveBeenLastCalledWith(85);
+});
+
+test('scrubber refreshes while paused and disappears when duration becomes unknown', async () => {
+  jest.useFakeTimers();
+  try {
+    await act(async () => { renderer = create(<Video />); });
+    jest.mocked(getTrackPlayer().getProgress).mockReturnValue({ position: 20, duration: 120, buffered: 0 });
+    act(() => jest.advanceTimersByTime(500));
+    expect(scrubber().props.accessibilityValue.text).toBe('0:20 of 2:00');
+    jest.mocked(getTrackPlayer().getProgress).mockReturnValue({ position: 0, duration: 0, buffered: 0 });
+    act(() => jest.advanceTimersByTime(500));
+    expect(scrubber()).toBeUndefined();
+    act(() => renderer.unmount());
+    jest.mocked(getTrackPlayer().getProgress).mockClear();
+    act(() => jest.advanceTimersByTime(1000));
+    expect(getTrackPlayer().getProgress).not.toHaveBeenCalled();
+  } finally {
+    jest.useRealTimers();
+  }
+});

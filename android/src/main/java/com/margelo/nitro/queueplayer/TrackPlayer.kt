@@ -4930,7 +4930,13 @@ class TrackPlayer : HybridTrackPlayerSpec(), PlaybackEngineDelegate {
     val bufferedMs = engine.bufferedPositionMs
 
     val position = positionMs / MS_PER_SECOND
-    val duration = if (durationMs == C.TIME_UNSET) 0.0 else durationMs / MS_PER_SECOND
+    // A live DVR window is not a fixed track duration. Match iOS's indefinite
+    // duration convention so clients do not render a VOD scrubber for live HLS.
+    val duration = if (engine.mediaSessionPlayer.isCurrentMediaItemLive || durationMs == C.TIME_UNSET) {
+      0.0
+    } else {
+      durationMs / MS_PER_SECOND
+    }
     val buffered = if (bufferedMs == C.TIME_UNSET || bufferedMs < positionMs) {
       0.0
     } else {
