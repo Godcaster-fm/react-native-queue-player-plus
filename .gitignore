@@ -2,3 +2,9 @@ node_modules/
 *.tgz
 android/build/
 android/.cxx/
+ios/tests-harness/.xcode.env.local
+ios/tests-harness/Pods/
+ios/tests-harness/TestHost.xcworkspace/
+ios/tests-harness/build/
+ios/tests-harness/node_modules
+.DS_Store
