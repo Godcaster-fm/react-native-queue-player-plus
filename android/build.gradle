@@ -140,6 +140,7 @@ dependencies {
   // stable, Mar 2026). 1.10 keeps cache + audio/wake-lock APIs stable
   // and only deprecates MetadataRetriever (we don't use it).
   implementation "androidx.media3:media3-exoplayer:${getExtOrDefault('media3Version')}"
+  implementation "androidx.media3:media3-exoplayer-hls:${getExtOrDefault('media3Version')}"
 
   // Lookahead cache: SimpleCache + LRU evictor live in media3-datasource;
   // StandaloneDatabaseProvider lives in media3-database. Both are pulled
