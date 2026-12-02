@@ -49,8 +49,13 @@ await getTrackPlayer().play();
 The viewer fits the video inside its bounds, preserving its aspect ratio, with
 black bars when needed. It uses AVPlayerLayer on iOS and an ExoPlayer texture
 surface on Android, attached to the existing queue player. Use the usual player
-methods for play, pause, seek, and skip; the viewer has no separate controls or
-autoplay behavior. Unmounting it detaches the picture without stopping playback.
+methods for play, pause, seek, and skip. The viewer includes play/pause and
+back/forward controls that mirror `setRemoteControls`: previous/next in track
+mode, or jumps using the configured intervals in interval mode. Track buttons
+follow the player's skip capabilities. Remote setting changes appear within
+half a second. Pass `controls={false}` to supply your own controls, and
+`onControlError` to handle failed button actions (otherwise they log a warning).
+The viewer does not start playback automatically. Unmounting it detaches the picture without stopping playback.
 Mount one viewer at a time. Video playback requires a format supported by the
 platform's native decoder; `isVideo` identifies the track, it does not convert it.
 Rebuild the native app after installing this version to register the new view.

@@ -1,6 +1,7 @@
 import React from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, beforeEach, expect, jest, test } from '@jest/globals';
+import { StyleSheet } from 'react-native';
 import { Video } from '../Video';
 import { getTrackPlayer } from '../clients';
 import type { TrackItem } from '../types';
@@ -19,6 +20,18 @@ const video = { url: 'file:///movie.mp4', isVideo: true };
 beforeEach(() => {
   jest.clearAllMocks();
   jest.mocked(getTrackPlayer).mockReturnValue({
+    getState: jest.fn(() => 'paused'),
+    onStateChange: jest.fn(() => jest.fn()),
+    getCanSkipNext: () => true,
+    getCanSkipPrevious: () => false,
+    onSkipCapabilityChange: jest.fn(() => jest.fn()),
+    getRemoteControls: jest.fn(() => ({ skipMode: 'track', forwardJumpInterval: 30, backwardJumpInterval: 10 })),
+    getProgress: jest.fn(() => ({ position: 95, duration: 100, buffered: 0 })),
+    play: jest.fn<() => Promise<void>>().mockResolvedValue(undefined),
+    pause: jest.fn<() => Promise<void>>().mockResolvedValue(undefined),
+    skipToNext: jest.fn<() => Promise<void>>().mockResolvedValue(undefined),
+    skipToPrevious: jest.fn<() => Promise<void>>().mockResolvedValue(undefined),
+    seekTo: jest.fn<(position: number) => Promise<void>>().mockResolvedValue(undefined),
     getQueue: async () => [video],
     getCurrentTrackIndex: () => 0,
     onTrackChange: (listener: typeof trackListener) => {
@@ -34,10 +47,9 @@ afterEach(() => { act(() => renderer?.unmount()); });
 test('mounting during video playback binds the existing queue player and forwards layout props', async () => {
   await act(async () => { renderer = create(<Video testID="video" style={{ height: 240 }} />); });
   const rendered = renderer.toJSON() as any;
-  expect(rendered.type).toBe('QueueVideoView');
-  expect(rendered.props.player).toBe(getTrackPlayer());
+  expect(renderer.root.findByType('QueueVideoView' as any).props.player).toBe(getTrackPlayer());
   expect(rendered.props.testID).toBe('video');
-  expect(rendered.props.style).toEqual({ height: 240 });
+  expect(StyleSheet.flatten(rendered.props.style)).toMatchObject({ height: 240 });
 });
 
 test('video/audio transitions and clearing the queue show or remove the native viewer', async () => {
@@ -55,4 +67,59 @@ test('unmount removes subscriptions', async () => {
   act(() => renderer.unmount());
   expect(disposeTrack).toHaveBeenCalledTimes(1);
   expect(disposeQueue).toHaveBeenCalledTimes(1);
+});
+
+const control = (label: string) => renderer.root.findAll(node => node.props.accessibilityRole === 'button' &&
+    node.props.accessibilityLabel === label)[0];
+
+test('controls dispatch transport actions and respect queue boundaries', async () => {
+  await act(async () => { renderer = create(<Video />); });
+  expect(control('Previous').props.disabled).toBe(true);
+  expect(control('Next').props.disabled).toBe(false);
+  await act(async () => { control('Play').props.onPress(); control('Next').props.onPress(); });
+  expect(getTrackPlayer().play).toHaveBeenCalledTimes(1);
+  expect(getTrackPlayer().skipToNext).toHaveBeenCalledTimes(1);
+  const listener = jest.mocked(getTrackPlayer().onStateChange).mock.calls[0][0];
+  act(() => listener('playing', 'system'));
+  jest.mocked(getTrackPlayer().getState).mockReturnValue('playing');
+  await act(async () => { control('Pause').props.onPress(); });
+  expect(getTrackPlayer().pause).toHaveBeenCalledTimes(1);
+});
+
+test('interval controls follow remote settings and seek using current progress', async () => {
+  jest.useFakeTimers();
+  try {
+    await act(async () => { renderer = create(<Video />); });
+    jest.mocked(getTrackPlayer().getRemoteControls).mockReturnValue({
+      skipMode: 'interval', forwardJumpInterval: 30, backwardJumpInterval: 10,
+    });
+    act(() => jest.advanceTimersByTime(500));
+    expect(control('Back 10s').props.disabled).toBe(false);
+    await act(async () => { control('Forward 30s').props.onPress(); });
+    expect(getTrackPlayer().seekTo).toHaveBeenLastCalledWith(100);
+    jest.mocked(getTrackPlayer().getProgress).mockReturnValue({ position: 3, duration: 100, buffered: 0 });
+    await act(async () => { control('Back 10s').props.onPress(); });
+    expect(getTrackPlayer().seekTo).toHaveBeenLastCalledWith(0);
+    act(() => renderer.unmount());
+    jest.mocked(getTrackPlayer().getRemoteControls).mockClear();
+    act(() => jest.advanceTimersByTime(1000));
+    expect(getTrackPlayer().getRemoteControls).not.toHaveBeenCalled();
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+test('controls can be hidden without subscribing to control state', async () => {
+  await act(async () => { renderer = create(<Video controls={false} />); });
+  expect(renderer.root.findAll(node => node.props.accessibilityRole === 'button')).toHaveLength(0);
+  expect(getTrackPlayer().onStateChange).not.toHaveBeenCalled();
+});
+
+test('rejected transport actions reach onControlError', async () => {
+  const error = new Error('Playback failed');
+  const onControlError = jest.fn();
+  jest.mocked(getTrackPlayer().play).mockRejectedValue(error);
+  await act(async () => { renderer = create(<Video onControlError={onControlError} />); });
+  await act(async () => { control('Play').props.onPress(); });
+  expect(onControlError).toHaveBeenCalledWith(error);
 });
