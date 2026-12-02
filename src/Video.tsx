@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View, type ViewProps } from 'react-native';
+import { Pressable, StyleSheet, View, type ViewProps } from 'react-native';
 import { getHostComponent } from 'react-native-nitro-modules';
 import { getTrackPlayer } from './clients';
 import { useActiveTrack } from './hooks/useActiveTrack';
 import { useCanSkip } from './hooks/useCanSkip';
 import { usePlaybackState } from './hooks/usePlaybackState';
+import { VideoControlIcon, type VideoControlIconName } from './VideoControlIcon';
 import type { QueueVideoViewProps } from './QueueVideoView.nitro';
 
 const NativeVideo = getHostComponent<QueueVideoViewProps, {}>(
@@ -57,7 +58,7 @@ function VideoControls({ onControlError }: Pick<VideoProps, 'onControlError'>) {
   };
   const interval = options.skipMode === 'interval';
   const playing = state === 'playing' || state === 'buffering';
-  const button = (label: string, action: () => Promise<void>, disabled = false) => (
+  const button = (icon: VideoControlIconName, label: string, action: () => Promise<void>, disabled = false, seconds?: number) => (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
@@ -66,19 +67,19 @@ function VideoControls({ onControlError }: Pick<VideoProps, 'onControlError'>) {
       onPress={() => { void run(action); }}
       style={({ pressed }) => [styles.button, (disabled || pressed) && styles.dimmed]}
     >
-      <Text style={styles.label}>{label}</Text>
+      <VideoControlIcon name={icon} seconds={seconds} />
     </Pressable>
   );
 
   return (
     <View style={styles.controls}>
-      {button('Previous', () => player.skipToPrevious(), !canSkipPrevious)}
-      {interval && button(`Back ${options.backwardJumpInterval}s`, () => jump(false))}
-      {button(playing ? 'Pause' : 'Play', () =>
+      {button('previous', 'Previous', () => player.skipToPrevious(), !canSkipPrevious)}
+      {interval && button('back', `Back ${options.backwardJumpInterval}s`, () => jump(false), false, options.backwardJumpInterval)}
+      {button(playing ? 'pause' : 'play', playing ? 'Pause' : 'Play', () =>
         player.getState() === 'playing' || player.getState() === 'buffering'
           ? player.pause() : player.play())}
-      {interval && button(`Forward ${options.forwardJumpInterval}s`, () => jump(true))}
-      {button('Next', () => player.skipToNext(), !canSkipNext)}
+      {interval && button('forward', `Forward ${options.forwardJumpInterval}s`, () => jump(true), false, options.forwardJumpInterval)}
+      {button('next', 'Next', () => player.skipToNext(), !canSkipNext)}
     </View>
   );
 }
@@ -105,7 +106,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-evenly', alignItems: 'center',
     backgroundColor: 'rgba(0, 0, 0, 0.65)',
   },
-  button: { minHeight: 48, minWidth: 48, padding: 12, justifyContent: 'center' },
-  label: { color: 'white', fontSize: 14 },
+  button: { minHeight: 48, minWidth: 48, padding: 10, justifyContent: 'center', alignItems: 'center' },
   dimmed: { opacity: 0.4 },
 });
