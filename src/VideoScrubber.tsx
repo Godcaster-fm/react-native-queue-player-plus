@@ -12,7 +12,10 @@ function timeLabel(seconds: number): string {
     : `${minutes}:${remainder}`;
 }
 
-export function VideoScrubber({ onSeek }: { onSeek: (seconds: number) => void }) {
+export function VideoScrubber({ onSeek, onInteractionChange }: {
+  onSeek: (seconds: number) => void;
+  onInteractionChange: (active: boolean) => void;
+}) {
   const player = getTrackPlayer();
   const [progress, setProgress] = useState(() => player.getProgress());
   const [preview, setPreview] = useState<number | null>(null);
@@ -30,9 +33,10 @@ export function VideoScrubber({ onSeek }: { onSeek: (seconds: number) => void })
   const duration = progress.duration;
   const seekable = Number.isFinite(duration) && duration > 0;
   useEffect(() => {
+    if (dragging.current) onInteractionChange(false);
     dragging.current = false;
     setPreview(null);
-  }, [duration]);
+  }, [duration, onInteractionChange]);
 
   if (!seekable) return null;
   const clamp = (value: number) => Math.max(0, Math.min(duration, value));
@@ -41,6 +45,7 @@ export function VideoScrubber({ onSeek }: { onSeek: (seconds: number) => void })
   const target = (event: GestureResponderEvent) =>
     width.current > 0 ? clamp(event.nativeEvent.locationX / width.current * duration) : null;
   const cancel = () => {
+    onInteractionChange(false);
     dragging.current = false;
     setPreview(null);
   };
@@ -72,6 +77,7 @@ export function VideoScrubber({ onSeek }: { onSeek: (seconds: number) => void })
         onStartShouldSetResponder={() => width.current > 0}
         onMoveShouldSetResponder={() => width.current > 0}
         onResponderGrant={event => {
+          onInteractionChange(true);
           dragging.current = true;
           startIndex.current = player.getCurrentTrackIndex();
           setPreview(target(event));

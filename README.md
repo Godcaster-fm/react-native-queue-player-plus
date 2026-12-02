@@ -59,6 +59,8 @@ Videos with a known, finite duration also show a time scrubber with elapsed and
 total time. Tap or drag to seek; screen readers can adjust in 10-second steps.
 Live and unknown-duration videos hide the scrubber. Rebuild Android to include
 the live-duration detection (including live HLS DVR windows).
+Controls hide after three seconds of inactivity. Tap the video to show them again;
+using a control restarts the timer, and scrubbing keeps them visible until release.
 The viewer does not start playback automatically. Unmounting it detaches the picture without stopping playback.
 Mount one viewer at a time. Video playback requires a format supported by the
 platform's native decoder; `isVideo` identifies the track, it does not convert it.

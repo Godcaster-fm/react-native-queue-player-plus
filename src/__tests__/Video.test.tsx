@@ -212,3 +212,80 @@ test('scrubber refreshes while paused and disappears when duration becomes unkno
     jest.useRealTimers();
   }
 });
+
+test('controls auto-hide after three seconds and tapping video reveals them without changing playback', async () => {
+  jest.useFakeTimers();
+  try {
+    await act(async () => { renderer = create(<Video />); });
+    const nativeView = renderer.root.findByType('QueueVideoView' as any);
+    act(() => jest.advanceTimersByTime(2999));
+    expect(control('Play')).toBeDefined();
+    act(() => jest.advanceTimersByTime(1));
+    expect(control('Play')).toBeUndefined();
+    expect(scrubber()).toBeUndefined();
+    expect(renderer.root.findByType('QueueVideoView' as any)).toBe(nativeView);
+    act(() => control('Show video controls').props.onPress());
+    expect(control('Play')).toBeDefined();
+    expect(scrubber()).toBeDefined();
+    expect(getTrackPlayer().play).not.toHaveBeenCalled();
+    expect(getTrackPlayer().pause).not.toHaveBeenCalled();
+    act(() => jest.advanceTimersByTime(3000));
+    expect(control('Play')).toBeUndefined();
+  } finally {
+    act(() => renderer.unmount());
+    jest.useRealTimers();
+  }
+});
+
+test('using transport controls resets the inactivity timer', async () => {
+  jest.useFakeTimers();
+  try {
+    await act(async () => { renderer = create(<Video />); });
+    act(() => jest.advanceTimersByTime(2500));
+    await act(async () => { control('Play').props.onPress(); });
+    act(() => jest.advanceTimersByTime(2500));
+    expect(control('Play')).toBeDefined();
+    act(() => jest.advanceTimersByTime(500));
+    expect(control('Play')).toBeUndefined();
+  } finally {
+    act(() => renderer.unmount());
+    jest.useRealTimers();
+  }
+});
+
+test.each(['onResponderRelease', 'onResponderTerminate'])('scrubbing keeps controls visible until %s', async endGesture => {
+  jest.useFakeTimers();
+  try {
+    await act(async () => { renderer = create(<Video />); });
+    act(() => scrubber().props.onLayout({ nativeEvent: { layout: { width: 200 } } }));
+    act(() => scrubber().props.onResponderGrant(touch(50)));
+    act(() => jest.advanceTimersByTime(6000));
+    expect(scrubber()).toBeDefined();
+    expect(control('Play')).toBeDefined();
+    await act(async () => { scrubber().props[endGesture](touch(100)); });
+    act(() => jest.advanceTimersByTime(2999));
+    expect(control('Play')).toBeDefined();
+    act(() => jest.advanceTimersByTime(1));
+    expect(control('Play')).toBeUndefined();
+  } finally {
+    act(() => renderer.unmount());
+    jest.useRealTimers();
+  }
+});
+
+test('changing videos restores controls and resets their timeout', async () => {
+  jest.useFakeTimers();
+  try {
+    await act(async () => { renderer = create(<Video />); });
+    act(() => jest.advanceTimersByTime(3000));
+    expect(control('Play')).toBeUndefined();
+    act(() => trackListener({ ...video, url: 'file:///another.mp4' }, 1, 'auto-advance'));
+    expect(control('Play')).toBeDefined();
+    act(() => renderer.unmount());
+    jest.mocked(getTrackPlayer().getProgress).mockClear();
+    act(() => jest.advanceTimersByTime(6000));
+    expect(getTrackPlayer().getProgress).not.toHaveBeenCalled();
+  } finally {
+    jest.useRealTimers();
+  }
+});

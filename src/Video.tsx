@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View, type ViewProps } from 'react-native';
 import { getHostComponent } from 'react-native-nitro-modules';
 import { getTrackPlayer } from './clients';
@@ -21,7 +21,10 @@ export interface VideoProps extends ViewProps {
   onControlError?: (error: unknown) => void;
 }
 
-function VideoControls({ onControlError }: Pick<VideoProps, 'onControlError'>) {
+function VideoControls({ onControlError, onInteractionChange, onActivity }: Pick<VideoProps, 'onControlError'> & {
+  onInteractionChange: (active: boolean) => void;
+  onActivity: () => void;
+}) {
   const player = getTrackPlayer();
   const { state } = usePlaybackState();
   const { canSkipPrevious, canSkipNext } = useCanSkip();
@@ -42,6 +45,7 @@ function VideoControls({ onControlError }: Pick<VideoProps, 'onControlError'>) {
   }, [player]);
 
   const run = async (action: () => Promise<void>) => {
+    onActivity();
     try {
       await action();
     } catch (error) {
@@ -65,6 +69,8 @@ function VideoControls({ onControlError }: Pick<VideoProps, 'onControlError'>) {
       accessibilityLabel={label}
       accessibilityState={{ disabled }}
       disabled={disabled}
+      onPressIn={() => onInteractionChange(true)}
+      onPressOut={() => onInteractionChange(false)}
       onPress={() => { void run(action); }}
       style={({ pressed }) => [styles.button, (disabled || pressed) && styles.dimmed]}
     >
@@ -74,7 +80,7 @@ function VideoControls({ onControlError }: Pick<VideoProps, 'onControlError'>) {
 
   return (
     <View style={styles.controls}>
-      <VideoScrubber onSeek={seconds => { void run(() => player.seekTo(seconds)); }} />
+      <VideoScrubber onInteractionChange={onInteractionChange} onSeek={seconds => { void run(() => player.seekTo(seconds)); }} />
       <View style={styles.transport}>
       {button('previous', 'Previous', () => player.skipToPrevious(), !canSkipPrevious)}
       {interval && button('back', `Back ${options.backwardJumpInterval}s`, () => jump(false), false, options.backwardJumpInterval)}
@@ -88,6 +94,46 @@ function VideoControls({ onControlError }: Pick<VideoProps, 'onControlError'>) {
   );
 }
 
+/** Keep visibility separate from the native picture so hiding never detaches video. */
+function VideoControlsOverlay({ onControlError }: Pick<VideoProps, 'onControlError'>) {
+  const [visible, setVisible] = useState(true);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const interacting = useRef(false);
+  const clearTimer = useCallback(() => {
+    if (timer.current !== undefined) clearTimeout(timer.current);
+    timer.current = undefined;
+  }, []);
+  const showControls = useCallback(() => {
+    clearTimer();
+    setVisible(true);
+    if (!interacting.current) {
+      timer.current = setTimeout(() => setVisible(false), 3000);
+    }
+  }, [clearTimer]);
+  const onInteractionChange = useCallback((active: boolean) => {
+    interacting.current = active;
+    showControls();
+  }, [showControls]);
+
+  useEffect(() => {
+    showControls();
+    return clearTimer;
+  }, [showControls, clearTimer]);
+
+  return (
+    <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
+      <Pressable
+        style={StyleSheet.absoluteFill}
+        accessibilityRole="button"
+        accessibilityLabel="Show video controls"
+        onPress={showControls}
+      />
+      {visible && <VideoControls onControlError={onControlError}
+        onInteractionChange={onInteractionChange} onActivity={showControls} />}
+    </View>
+  );
+}
+
 /** Displays the active queue track's video with shared-player transport controls.
  * Give the view a size using style. Renders nothing for audio/empty queues.
  */
@@ -97,8 +143,8 @@ export function Video({ controls = true, onControlError, style, children, ...pro
   return (
     <View {...props} style={[styles.container, style]}>
       <NativeVideo style={StyleSheet.absoluteFill} player={getTrackPlayer()} />
+      {controls && <VideoControlsOverlay key={`${index}:${track.url}`} onControlError={onControlError} />}
       {children}
-      {controls && <VideoControls key={`${index}:${track.url}`} onControlError={onControlError} />}
     </View>
   );
 }
