@@ -49,6 +49,35 @@ final class TrackPlayerSeekTests: XCTestCase {
     expectSeekToResolve(player, position: -5, "a negative position")
   }
 
+  func testVideoSeekResumesPlaybackOnlyWhenRequested() async throws {
+    let player = TrackPlayer()
+    let engine = RecordingEngineStub()
+    let url = URL(fileURLWithPath: "/movie.mp4")
+    let video = TrackItem(
+      id: nil, url: url.absoluteString, title: nil, artist: nil, album: nil,
+      duration: nil, artworkUrl: nil, extras: nil,
+      replayGainTrackGain: nil, replayGainTrackPeak: nil,
+      replayGainAlbumGain: nil, replayGainAlbumPeak: nil, isVideo: true)
+    await player.onPlayerQueue {
+      _ = player.queueState.replaceAll([video])
+      player.currentTrackIndex = 0
+      player.engine = engine
+      let item = AVPlayerItem(asset: AVMutableComposition())
+      player.player = PausedAfterSeekPlayer(items: [item])
+    }
+
+    _ = try await player.seekTo(position: 1).await()
+    await player.onPlayerQueue {
+      XCTAssertEqual(engine.playCount, 0)
+      player.wantsToPlay = true
+    }
+    _ = try await player.seekTo(position: 2).await()
+    await player.onPlayerQueue {
+      XCTAssertEqual(engine.playCount, 1)
+    }
+    _ = try await player.destroy().await()
+  }
+
   /// A crossfade engine that does not hold the current track has it
   /// reinstalled, and the seek is then issued against the reinstalled run.
   func testSeekReinstallsAnAbsentCurrentTrackAndThenSeeksIt() {
@@ -91,8 +120,18 @@ final class TrackPlayerSeekTests: XCTestCase {
   }
 }
 
+private final class PausedAfterSeekPlayer: AVQueuePlayer {
+  override func seek(
+    to time: CMTime, toleranceBefore: CMTime, toleranceAfter: CMTime,
+    completionHandler: @escaping @Sendable (Bool) -> Void
+  ) {
+    completionHandler(true)
+  }
+}
+
 /// Holds what it is given and records the seeks it is asked for.
 private final class RecordingEngineStub: PlaybackEngine {
+  private(set) var playCount = 0
   private(set) var seeks: [(index: Int, position: TimeInterval)] = []
   private var installed: [AVPlayerItem] = []
   var installedIds: [String] { installed.compactMap { $0.queueItemId } }
@@ -121,7 +160,7 @@ private final class RecordingEngineStub: PlaybackEngine {
   func remove(_ item: AVPlayerItem) { installed.removeAll { $0 === item } }
   func removeAllItems() { installed.removeAll() }
   func canInsert(_ item: AVPlayerItem, after: AVPlayerItem?) -> Bool { true }
-  func play() {}
+  func play() { playCount += 1 }
   func pause() {}
   func stop() {}
   func seek(toIndex index: Int, position: TimeInterval) { seeks.append((index, position)) }

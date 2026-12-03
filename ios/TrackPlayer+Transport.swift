@@ -254,17 +254,27 @@ extension TrackPlayer {
         // the seek triggers (e.g. playable → buffering on a long jump)
         // gets the correct origin. Matches the play / pause / stop pattern.
         self.pendingStateChangeReason = self.pendingStateChangeReason ?? .user
+        let shouldResumeVideo = self.tracks[safe: self.currentTrackIndex]?.isVideo == true
+          && self.wantsToPlay && !self.isInterrupted
         player.seek(
           to: CMTime(seconds: seekTarget, preferredTimescale: CMTimeScale(NSEC_PER_SEC)),
           toleranceBefore: .zero,
           toleranceAfter: .zero
-        ) { _ in
+        ) { finished in
           // This closure captures `player`, so a teardown that drops every
           // other reference cannot deallocate it with the seek still pending.
           // AVFoundation invokes the handler when the seek completes or is
           // interrupted, and the capture is released with it.
           _ = player
           self.playerQueue.async {
+            // An unbuffered video seek can leave the gapless player paused.
+            // Recheck intent and item identity because transport commands can
+            // run while AVFoundation is seeking.
+            if finished, shouldResumeVideo, self.wantsToPlay, !self.isInterrupted,
+               !self.reachedQueueEnd, self.player === player, player.currentItem === item,
+               item.status != .failed, player.timeControlStatus == .paused {
+              self.beginPlayback()
+            }
             // Surface the new scrubber position to the lock-screen /
             // control-center immediately. The KVO state-change emit covers
             // transitions (e.g. paused → buffering on a long jump) but a
