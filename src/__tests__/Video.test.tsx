@@ -7,6 +7,8 @@ import { getTrackPlayer } from '../clients';
 import type { TrackItem } from '../types';
 
 jest.mock('../clients', () => ({ getTrackPlayer: jest.fn() }));
+jest.mock('react-native-safe-area-context', () =>
+  require('react-native-safe-area-context/jest/mock').default);
 jest.mock('react-native-nitro-modules', () => ({
   getHostComponent: () => 'QueueVideoView',
 }));

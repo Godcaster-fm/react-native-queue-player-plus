@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Modal, Pressable, SafeAreaView, StatusBar, StyleSheet, View, type ViewProps } from 'react-native';
+import { Modal, Pressable, StatusBar, StyleSheet, View, type ViewProps } from 'react-native';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { getHostComponent } from 'react-native-nitro-modules';
 import { getTrackPlayer } from './clients';
 import { useActiveTrack } from './hooks/useActiveTrack';
@@ -168,9 +169,12 @@ export function Video({ controls = true, onControlError, style, children, ...pro
           supportedOrientations={['portrait', 'landscape']}
           onRequestClose={() => setFullscreen(false)}>
           <StatusBar hidden />
-          <SafeAreaView style={styles.fullscreen}>
-            <View style={styles.fullscreen}>{content}</View>
-          </SafeAreaView>
+          {/* A modal has its own window, so measure its system insets here. */}
+          <SafeAreaProvider style={styles.fullscreen}>
+            <SafeAreaView style={styles.fullscreen}>
+              <View style={styles.fullscreen}>{content}</View>
+            </SafeAreaView>
+          </SafeAreaProvider>
         </Modal>
       ) : content}
     </View>

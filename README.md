@@ -64,6 +64,9 @@ using a control restarts the timer, and scrubbing keeps them visible until relea
 The fullscreen button opens the video above the app, with diagonal arrow icons on
 iOS and Material-style corner icons on Android. Use the exit button or Android
 Back to return to the inline viewer. Playback continues on the same queue player.
+Fullscreen content respects system safe areas, including Android navigation buttons
+at the bottom or side of the screen. This uses the `react-native-safe-area-context`
+peer dependency; install it and rebuild the native app if it is not already included.
 The viewer does not start playback automatically. Unmounting it detaches the picture without stopping playback.
 Mount one viewer at a time. Video playback requires a format supported by the
 platform's native decoder; `isVideo` identifies the track, it does not convert it.
