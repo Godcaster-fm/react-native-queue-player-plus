@@ -170,6 +170,14 @@ namespace margelo::nitro::queueplayer {
       auto __value = std::move(__result.value());
       return __value;
     }
+    inline bool isConnected() override {
+      auto __result = _swiftPart.isConnected();
+      if (__result.hasError()) [[unlikely]] {
+        std::rethrow_exception(__result.error());
+      }
+      auto __value = std::move(__result.value());
+      return __value;
+    }
     inline std::shared_ptr<Promise<void>> connect(const std::string& receiverId, const CastConnectOptions& options) override {
       auto __result = _swiftPart.connect(receiverId, std::forward<decltype(options)>(options));
       if (__result.hasError()) [[unlikely]] {

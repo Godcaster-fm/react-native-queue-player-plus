@@ -21,6 +21,7 @@ namespace margelo::nitro::queueplayer {
       prototype.registerHybridMethod("isDiscovering", &HybridCastManagerSpec::isDiscovering);
       prototype.registerHybridMethod("getReceivers", &HybridCastManagerSpec::getReceivers);
       prototype.registerHybridMethod("getCurrentRoute", &HybridCastManagerSpec::getCurrentRoute);
+      prototype.registerHybridMethod("isConnected", &HybridCastManagerSpec::isConnected);
       prototype.registerHybridMethod("connect", &HybridCastManagerSpec::connect);
       prototype.registerHybridMethod("disconnect", &HybridCastManagerSpec::disconnect);
       prototype.registerHybridMethod("showSystemPicker", &HybridCastManagerSpec::showSystemPicker);

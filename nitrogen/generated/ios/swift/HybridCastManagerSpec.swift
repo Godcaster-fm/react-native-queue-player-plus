@@ -20,6 +20,7 @@ public protocol HybridCastManagerSpec_protocol: HybridObject {
   func isDiscovering() throws -> Bool
   func getReceivers() throws -> [CastReceiver]
   func getCurrentRoute() throws -> CastRoute
+  func isConnected() throws -> Bool
   func connect(receiverId: String, options: CastConnectOptions) throws -> Promise<Void>
   func disconnect() throws -> Promise<Void>
   func showSystemPicker() throws -> Promise<Void>

@@ -80,6 +80,13 @@ export interface CastManager
    */
   getCurrentRoute(): CastRoute;
 
+  /**
+   * `true` while a remote cast session is connected (the current route's
+   * `castProtocol` is anything other than `'local'` — AirPlay, Chromecast,
+   * etc.). `false` when audio is on the local device.
+   */
+  isConnected(): boolean;
+
   // ----- Session lifecycle -----
 
   /**

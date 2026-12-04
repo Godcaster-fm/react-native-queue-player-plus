@@ -115,6 +115,8 @@ class CastManager: HybridCastManagerSpec {
 
   func getCurrentRoute() throws -> CastRoute { currentRoute }
 
+  func isConnected() throws -> Bool { currentRoute.castProtocol != .local }
+
   // MARK: - Session
 
   func connect(receiverId: String, options: CastConnectOptions) throws -> Promise<Void> {

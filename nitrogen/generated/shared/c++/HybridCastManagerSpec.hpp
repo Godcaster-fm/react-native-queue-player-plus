@@ -87,6 +87,7 @@ namespace margelo::nitro::queueplayer {
       virtual bool isDiscovering() = 0;
       virtual std::vector<CastReceiver> getReceivers() = 0;
       virtual CastRoute getCurrentRoute() = 0;
+      virtual bool isConnected() = 0;
       virtual std::shared_ptr<Promise<void>> connect(const std::string& receiverId, const CastConnectOptions& options) = 0;
       virtual std::shared_ptr<Promise<void>> disconnect() = 0;
       virtual std::shared_ptr<Promise<void>> showSystemPicker() = 0;

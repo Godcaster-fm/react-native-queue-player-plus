@@ -60,6 +60,10 @@ abstract class HybridCastManagerSpec: HybridObject() {
   
   @DoNotStrip
   @Keep
+  abstract fun isConnected(): Boolean
+  
+  @DoNotStrip
+  @Keep
   abstract fun connect(receiverId: String, options: CastConnectOptions): Promise<Unit>
   
   @DoNotStrip

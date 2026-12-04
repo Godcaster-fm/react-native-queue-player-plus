@@ -121,6 +121,10 @@ export function getCurrentRoute(): CastRoute {
   return getCastManager().getCurrentRoute();
 }
 
+export function isConnected(): boolean {
+  return getCastManager().isConnected();
+}
+
 // === Session
 
 export function connect(

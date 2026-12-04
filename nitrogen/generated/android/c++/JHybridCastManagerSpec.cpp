@@ -200,6 +200,11 @@ namespace margelo::nitro::queueplayer {
     auto __result = method(_javaPart);
     return __result->toCpp();
   }
+  bool JHybridCastManagerSpec::isConnected() {
+    static const auto method = _javaPart->javaClassStatic()->getMethod<jboolean()>("isConnected");
+    auto __result = method(_javaPart);
+    return static_cast<bool>(__result);
+  }
   std::shared_ptr<Promise<void>> JHybridCastManagerSpec::connect(const std::string& receiverId, const CastConnectOptions& options) {
     static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<JPromise::javaobject>(jni::alias_ref<jni::JString> /* receiverId */, jni::alias_ref<JCastConnectOptions> /* options */)>("connect");
     auto __result = method(_javaPart, jni::make_jstring(receiverId), JCastConnectOptions::fromCpp(options));

@@ -567,6 +567,8 @@ class CastManager : HybridCastManagerSpec() {
 
   override fun getCurrentRoute(): CastRoute = currentRoute
 
+  override fun isConnected(): Boolean = currentRoute.castProtocol != CastProtocol.LOCAL
+
   override fun connect(receiverId: String, options: CastConnectOptions): Promise<Unit> {
     val promise = Promise<Unit>()
     when {
