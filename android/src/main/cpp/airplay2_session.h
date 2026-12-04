@@ -124,6 +124,10 @@ typedef struct ap2_session {
     /* ---- RTSP CSeq ---- */
     int cseq;
 
+    /* ---- Video control link (airplay2_video.c) ---- */
+    int video_mode;         /* 1 = video-only link: no audio pipeline */
+    void *video_events;     /* Event-channel cipher state, owned by video */
+
     /* ---- Flags ---- */
     int pairing_required;
     int transient_ok;

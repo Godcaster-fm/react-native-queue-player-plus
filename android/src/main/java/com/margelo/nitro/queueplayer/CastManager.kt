@@ -21,6 +21,7 @@ import com.margelo.nitro.queueplayer.cast.CastSession as RoutedCastSession
 import com.margelo.nitro.queueplayer.cast.airplay.AirPlay2JNI
 import com.margelo.nitro.queueplayer.cast.airplay.AirPlayBackend
 import com.margelo.nitro.queueplayer.cast.airplay.AirPlayReceiverMapper
+import com.margelo.nitro.queueplayer.cast.airplay.AirPlayVideoSession
 import com.margelo.nitro.queueplayer.cast.airplay.AirplayJNI
 import com.margelo.nitro.queueplayer.cast.chromecast.ChromecastBackend
 import java.util.concurrent.ConcurrentHashMap
@@ -107,6 +108,18 @@ class CastManager : HybridCastManagerSpec() {
   // drain thread without a happens-before edge to the connect-thread
   // assignment.
   private val activeAirplaySession = AtomicReference<RoutedCastSession?>(null)
+
+  /**
+   * AirPlay video mode: the receiver plays the current video track from its
+   * URL. While set, [activeAirplaySession] is null (the audio stream is
+   * closed) and the route stays AirPlay. An audio track hands back to a
+   * fresh audio stream via [exitAirplayVideo].
+   */
+  private val activeVideoSession = AtomicReference<AirPlayVideoSession?>(null)
+
+  /** The connected AirPlay receiver + its connect options, for audio reconnects. */
+  @Volatile private var airplayReceiverId: String? = null
+  @Volatile private var airplayConnectOptions: Map<String, Any?> = emptyMap()
 
   /**
    * Active Chromecast remote-player session, set by
@@ -323,17 +336,37 @@ class CastManager : HybridCastManagerSpec() {
     protocolVersion = "",
   )
 
-  private fun installAirplaySession(session: RoutedCastSession, receiverId: String) {
+  /**
+   * A fresh AirPlay connection is up. When the receiver plays video itself
+   * and the current track is a video, go straight to video mode (the audio
+   * stream stays unattached so the receiver never gets the video's audio
+   * first); otherwise stream audio.
+   */
+  private fun onAirplayConnected(session: RoutedCastSession, receiverId: String) {
+    val backend = airplayBackend()
+    val startVideo = backend != null && backend.supportsVideo(receiverId) &&
+      TrackPlayer.current?.currentTrackIsVideo() == true
+    installAirplaySession(session, receiverId, attachSink = !startVideo)
+    if (startVideo && backend != null) enterAirplayVideo(backend, receiverId)
+  }
+
+  private fun installAirplaySession(
+    session: RoutedCastSession,
+    receiverId: String,
+    attachSink: Boolean = true,
+  ) {
     closeAirplaySession()
+    airplayReceiverId = receiverId
     activeAirplaySession.set(session)
     session.deathListener = { reason ->
       onAirplaySessionDied(receiverId, reason)
     }
+    TrackPlayer.airplayVideoTrackListener = { maybeEnterAirplayVideo() }
     // Wire the session's PCM sink into the ExoPlayer renderer via the
     // process-wide cast sink-router. PcmStream sessions (AirPlay 1/2)
     // are the only subtype that has an audioSink() to feed; RemotePlayer
     // sessions (Chromecast) handle their own transport.
-    if (session is RoutedCastSession.PcmStream) {
+    if (attachSink && session is RoutedCastSession.PcmStream) {
       mainHandler.post {
         CastSinkRouter.setActiveSession(session)
       }
@@ -346,6 +379,12 @@ class CastManager : HybridCastManagerSpec() {
   }
 
   private fun closeAirplaySession() {
+    closeAirplayVideo()
+    releaseAirplayAudio()
+  }
+
+  /** Close the AirPlay audio stream, if open, without changing the route. */
+  private fun releaseAirplayAudio() {
     val session = activeAirplaySession.getAndSet(null) ?: return
     session.deathListener = null
     // Fire the route change first so TrackPlayer swaps the dedicated
@@ -353,7 +392,7 @@ class CastManager : HybridCastManagerSpec() {
     // releases the AirPlay sink (setting its `released` volatile) before
     // tearing down the native handle, so the renderer thread can't hit a
     // JNI-on-destroyed-handle race.
-    if (session is RoutedCastSession.PcmStream) {
+    if (session is RoutedCastSession.PcmStream && CastSinkRouter.activeSession() === session) {
       CastSinkRouter.clearActiveSession()
     }
     try {
@@ -363,12 +402,107 @@ class CastManager : HybridCastManagerSpec() {
     }
   }
 
+  // ----- AirPlay video mode --------------------------------------------
+
+  /** Main thread: a video track became current while streaming AirPlay audio. */
+  private fun maybeEnterAirplayVideo() {
+    val receiverId = airplayReceiverId ?: return
+    if (activeAirplaySession.get() !is RoutedCastSession.PcmStream) return
+    if (activeVideoSession.get() != null) return
+    val backend = airplayBackend() ?: return
+    if (backend.supportsVideo(receiverId)) enterAirplayVideo(backend, receiverId)
+  }
+
+  /**
+   * Switch to video mode: register a video session as the active remote.
+   * `CastEventBridge` then pauses the local engine and loads the queue into
+   * it; the session releases the audio stream before its first link opens.
+   */
+  private fun enterAirplayVideo(backend: AirPlayBackend, receiverId: String) {
+    val deviceId = backend.deviceId(receiverId) ?: return
+    lateinit var video: AirPlayVideoSession
+    video = AirPlayVideoSession(
+      context = context,
+      links = { backend.openVideoLink(receiverId) },
+      receiverDeviceId = deviceId,
+      releaseAudio = { releaseAirplayAudio() },
+      onAudioItem = { index, play -> exitAirplayVideo(video, receiverId, index, play) },
+    )
+    video.deathListener = { reason -> onAirplayVideoDied(video, receiverId, reason) }
+    if (!activeVideoSession.compareAndSet(null, video)) {
+      video.close()
+      return
+    }
+    android.util.Log.i("CastManager", "AirPlay video mode on $receiverId")
+    mainHandler.post {
+      if (activeVideoSession.get() !== video) return@post
+      try {
+        PlaybackStateRouter.setActive(video)
+      } catch (t: Throwable) {
+        android.util.Log.w("CastManager", "AirPlay video mode unavailable", t)
+        activeVideoSession.compareAndSet(video, null)
+        video.close()
+      }
+    }
+  }
+
+  /** Unregister + close the video session (no handback). */
+  private fun closeAirplayVideo(): AirPlayVideoSession? {
+    val video = activeVideoSession.getAndSet(null) ?: return null
+    video.deathListener = null
+    mainHandler.post {
+      if (PlaybackStateRouter.activeRemote() === video) PlaybackStateRouter.setActive(null)
+    }
+    video.close()
+    return video
+  }
+
+  /**
+   * The video session reached an audio track (or could not play a video):
+   * leave video mode and stream track [index] as AirPlay audio again.
+   */
+  private fun exitAirplayVideo(video: AirPlayVideoSession, receiverId: String, index: Int, play: Boolean) {
+    if (activeVideoSession.get() !== video) return
+    android.util.Log.i("CastManager", "AirPlay audio mode for track $index")
+    TrackPlayer.current?.prepareAirplayAudioResume(index, play)
+    closeAirplayVideo()
+    val backend = airplayBackend() ?: return onAirplaySessionDied(receiverId, "AirPlay backend gone")
+    airplayScope.launch {
+      try {
+        val session = backend.connect(receiverId, airplayConnectOptions)
+        if (airplayReceiverId != receiverId || activeVideoSession.get() != null ||
+          activeAirplaySession.get() != null
+        ) {
+          session.close()
+          return@launch
+        }
+        installAirplaySession(session, receiverId)
+      } catch (t: Throwable) {
+        android.util.Log.w("CastManager", "AirPlay audio reconnect failed", t)
+        if (airplayReceiverId == receiverId) {
+          // Land local on the handback track, paused.
+          mainHandler.post { TrackPlayer.current?.resumeLocalAfterCast(index, 0L) }
+          onAirplaySessionDied(receiverId, "network: ${t.message}")
+        }
+      }
+    }
+  }
+
+  private fun onAirplayVideoDied(video: AirPlayVideoSession, receiverId: String, reason: String) {
+    if (activeVideoSession.get() !== video) return
+    closeAirplayVideo()
+    onAirplaySessionDied(receiverId, reason)
+  }
+
   private fun onAirplaySessionDied(receiverId: String, reason: String) {
+    closeAirplayVideo()
+    airplayReceiverId = null
+    TrackPlayer.airplayVideoTrackListener = null
     val session = activeAirplaySession.getAndSet(null)
     // Same as `closeAirplaySession`: fire the route change so the AirPlay
     // engine is swapped out. The session's own close()/death path releases
     // the sink before the native handle disappears.
-    if (session is RoutedCastSession.PcmStream) {
+    if (session is RoutedCastSession.PcmStream && CastSinkRouter.activeSession() === session) {
       CastSinkRouter.clearActiveSession()
     }
     currentRoute = localFallbackRoute()
@@ -455,7 +589,8 @@ class CastManager : HybridCastManagerSpec() {
           airplayScope.launch {
             try {
               val session = backend.connect(receiverId, airplayOptions)
-              installAirplaySession(session, receiverId)
+              airplayConnectOptions = airplayOptions
+              onAirplayConnected(session, receiverId)
               promise.resolve(Unit)
             } catch (t: Throwable) {
               promise.reject(t)
@@ -470,6 +605,8 @@ class CastManager : HybridCastManagerSpec() {
 
   override fun disconnect(): Promise<Unit> {
     closeAirplaySession()
+    airplayReceiverId = null
+    TrackPlayer.airplayVideoTrackListener = null
     withChromecastBackend { it.disconnect() }
     if (currentRoute.castProtocol != CastProtocol.LOCAL) {
       currentRoute = localFallbackRoute()
@@ -527,7 +664,7 @@ class CastManager : HybridCastManagerSpec() {
     airplayScope.launch {
       try {
         val paired = backend.submitPairingPin(pin)
-        installAirplaySession(paired.session, paired.receiverId)
+        onAirplayConnected(paired.session, paired.receiverId)
         promise.resolve(Unit)
       } catch (t: Throwable) {
         promise.reject(t)

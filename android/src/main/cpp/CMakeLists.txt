@@ -168,6 +168,8 @@ add_library(airplay2 SHARED
     airplay2_control.c
     # Audio pipeline (drain thread, ALAC encode, encrypt, RTP send)
     airplay2_audio.c
+    # Video play-queue control link (type-130 stream + event channel)
+    airplay2_video.c
     # PTP master clock (timing sync for receiver)
     airplay2_ptp.c
     # NTP timing service (alternative to PTP, works without privileged ports)

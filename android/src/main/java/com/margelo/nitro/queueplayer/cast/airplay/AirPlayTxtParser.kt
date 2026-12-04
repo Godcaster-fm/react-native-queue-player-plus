@@ -59,6 +59,12 @@ internal object AirPlayTxtParser {
         val supportsAirPlay2: Boolean,
         val serverVersion: String?,
         val modelString: String?,
+        /**
+         * Feature bit 49 (SupportsAirPlayVideoV2): the receiver plays a URL
+         * queued on a type-130 remote-control stream. Apple TVs, Macs and
+         * AirPlay SDK TVs (Roku, LG, Samsung) set it; speakers do not.
+         */
+        val supportsVideo: Boolean = false,
     )
 
     /**
@@ -91,6 +97,7 @@ internal object AirPlayTxtParser {
             supportsAirPlay2 = supportsAirPlay2,
             serverVersion = vs,
             modelString = am ?: model,
+            supportsVideo = featureBitSet(featureBits, VIDEO_V2_BIT),
         )
     }
 
@@ -200,4 +207,5 @@ internal object AirPlayTxtParser {
 
     private const val PAIRING_REQUIRED_BIT = 19
     private const val AIRPLAY2_BIT = 27
+    private const val VIDEO_V2_BIT = 49
 }

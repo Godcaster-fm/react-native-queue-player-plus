@@ -87,6 +87,24 @@ object AirPlay2JNI {
     @JvmStatic external fun nativeAp2SetDeviceName(handle: Long, name: String)
     @JvmStatic external fun nativeAp2Connect(handle: Long): Boolean
     @JvmStatic external fun nativeAp2Disconnect(handle: Long)
+
+    // -- Video control link (airplay2_video.c) --
+
+    /** Pair, then SETUP session + event channel + RECORD. No audio pipeline. */
+    @JvmStatic external fun nativeAp2ConnectVideo(handle: Long): Boolean
+
+    /**
+     * Request on the encrypted control channel; [path] null targets the
+     * session URL. Returns `[4-byte big-endian status][body]`, or null when
+     * the transport failed.
+     */
+    @JvmStatic external fun nativeAp2Request(
+        handle: Long, method: String, path: String?, contentType: String?,
+        body: ByteArray?, extraHeaders: String?,
+    ): ByteArray?
+
+    /** Next receiver event body; null on timeout; throws IOException once closed. */
+    @JvmStatic external fun nativeAp2VideoEvent(handle: Long, timeoutMs: Int): ByteArray?
     @JvmStatic external fun nativeAp2Destroy(handle: Long)
 
     // -- Pairing --

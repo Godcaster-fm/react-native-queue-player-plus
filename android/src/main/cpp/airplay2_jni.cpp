@@ -17,6 +17,7 @@ extern "C" {
 #include "airplay2_pair.h"
 #include "airplay2_control.h"
 #include "airplay2_audio.h"
+#include "airplay2_video.h"
 #include "airplay2_filelog.h"
 }
 
@@ -157,6 +158,101 @@ static jboolean nativeAp2Connect(JNIEnv *, jclass, jlong handle) {
     return JNI_TRUE;
 }
 
+// ---------------------------------------------------------------------------
+// Video control link (airplay2_video.c)
+// ---------------------------------------------------------------------------
+
+/* Pair (same decision tree as nativeAp2Connect) then open the video link:
+ * SETUP session, event channel, RECORD. No audio pipeline is started. */
+static jboolean nativeAp2ConnectVideo(JNIEnv *, jclass, jlong handle) {
+    auto *s = toSession(handle);
+    if (!s) return JNI_FALSE;
+
+    __android_log_print(ANDROID_LOG_INFO, TAG,
+        "ConnectVideo: %s:%d state=%s", s->host, s->rtsp_port,
+        ap2_state_name(s->state));
+
+    if (ap2_connect(s) != 0) {
+        if (!s->pairing_required) ap2_rtsp_close(s);
+        return JNI_FALSE;
+    }
+    if (ap2_video_open(s) != 0) {
+        if (s->state >= AP2_STATE_SETUP_SESSION) ap2_teardown(s);
+        ap2_rtsp_close(s);
+        if (s->event_fd >= 0) { close(s->event_fd); s->event_fd = -1; }
+        return JNI_FALSE;
+    }
+    return JNI_TRUE;
+}
+
+/* Generic request on the (encrypted) control channel. [jPath] null targets
+ * the session URL (SETUP). Returns [4-byte BE status][body], or null when the
+ * transport failed. */
+static jbyteArray nativeAp2Request(JNIEnv *env, jclass, jlong handle,
+                                   jstring jMethod, jstring jPath, jstring jType,
+                                   jbyteArray jBody, jstring jHeaders) {
+    auto *s = toSession(handle);
+    if (!s || !jMethod || s->rtsp_fd < 0) return nullptr;
+
+    const char *method = env->GetStringUTFChars(jMethod, nullptr);
+    const char *path = jPath ? env->GetStringUTFChars(jPath, nullptr) : nullptr;
+    const char *type = jType ? env->GetStringUTFChars(jType, nullptr) : nullptr;
+    const char *headers = jHeaders ? env->GetStringUTFChars(jHeaders, nullptr) : nullptr;
+    jbyte *body = jBody ? env->GetByteArrayElements(jBody, nullptr) : nullptr;
+    size_t body_len = jBody ? (size_t)env->GetArrayLength(jBody) : 0;
+
+    ap2_rtsp_response_t resp;
+    memset(&resp, 0, sizeof(resp));
+    int ret = -1;
+    if (method && (!jPath || path) && (!jType || type) && (!jHeaders || headers) && (!jBody || body)) {
+        ret = ap2_rtsp_request_ex(s, method, path ? path : s->session_url,
+                                  body_len ? type : nullptr,
+                                  (const uint8_t *)body, body_len, headers, &resp);
+    }
+
+    if (body) env->ReleaseByteArrayElements(jBody, body, JNI_ABORT);
+    if (headers) env->ReleaseStringUTFChars(jHeaders, headers);
+    if (type) env->ReleaseStringUTFChars(jType, type);
+    if (path) env->ReleaseStringUTFChars(jPath, path);
+    if (method) env->ReleaseStringUTFChars(jMethod, method);
+
+    if (ret != 0) {
+        ap2_rtsp_response_free(&resp);
+        return nullptr;
+    }
+    jsize n = (jsize)(4 + resp.body_len);
+    jbyteArray out = env->NewByteArray(n);
+    if (out) {
+        jbyte status[4] = {
+            (jbyte)((resp.status >> 24) & 0xff), (jbyte)((resp.status >> 16) & 0xff),
+            (jbyte)((resp.status >> 8) & 0xff), (jbyte)(resp.status & 0xff),
+        };
+        env->SetByteArrayRegion(out, 0, 4, status);
+        if (resp.body_len)
+            env->SetByteArrayRegion(out, 4, (jsize)resp.body_len, (const jbyte *)resp.body);
+    }
+    ap2_rtsp_response_free(&resp);
+    return out;
+}
+
+/* Next receiver event body; null on timeout; IOException once closed. */
+static jbyteArray nativeAp2VideoEvent(JNIEnv *env, jclass, jlong handle, jint timeoutMs) {
+    auto *s = toSession(handle);
+    uint8_t *body = nullptr;
+    size_t len = 0;
+    int r = s ? ap2_video_next_event(s, timeoutMs, &body, &len) : -1;
+    if (r < 0) {
+        jclass io = env->FindClass("java/io/IOException");
+        if (io) env->ThrowNew(io, "AirPlay event channel closed");
+        return nullptr;
+    }
+    if (r == 0) return nullptr;
+    jbyteArray out = env->NewByteArray((jsize)len);
+    if (out && len) env->SetByteArrayRegion(out, 0, (jsize)len, (const jbyte *)body);
+    free(body);
+    return out;
+}
+
 static void nativeAp2Disconnect(JNIEnv *, jclass, jlong handle) {
     auto *s = toSession(handle);
     if (!s) return;
@@ -174,8 +270,12 @@ static void nativeAp2Disconnect(JNIEnv *, jclass, jlong handle) {
         if (s->event_fd   >= 0) shutdown(s->event_fd,   SHUT_RDWR);
     }
 
-    /* Stop audio drain thread. */
-    ap2_audio_stop(s);
+    /* Wake a video event reader blocked on the event channel. */
+    if (s->video_mode && s->event_fd >= 0) shutdown(s->event_fd, SHUT_RDWR);
+
+    /* Stop audio drain thread. A video link never started one, and
+     * ap2_audio_stop would join a thread that was never created. */
+    if (!s->video_mode) ap2_audio_stop(s);
 
     /* Send TEARDOWN (best-effort) only when the session is still alive. */
     if (!s->session_dead && s->rtsp_fd >= 0 && s->state >= AP2_STATE_SETUP_SESSION) {
@@ -449,6 +549,13 @@ static const JNINativeMethod sMethods[] = {
     {"nativeAp2Connect",
         "(J)Z",
         reinterpret_cast<void *>(nativeAp2Connect)},
+    {"nativeAp2ConnectVideo", "(J)Z",
+        reinterpret_cast<void *>(nativeAp2ConnectVideo)},
+    {"nativeAp2Request",
+        "(JLjava/lang/String;Ljava/lang/String;Ljava/lang/String;[BLjava/lang/String;)[B",
+        reinterpret_cast<void *>(nativeAp2Request)},
+    {"nativeAp2VideoEvent", "(JI)[B",
+        reinterpret_cast<void *>(nativeAp2VideoEvent)},
     {"nativeAp2Disconnect",
         "(J)V",
         reinterpret_cast<void *>(nativeAp2Disconnect)},

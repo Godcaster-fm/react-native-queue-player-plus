@@ -31,4 +31,16 @@ class AirPlayTxtParserClassificationTest {
   fun `the model key is a fallback when am is absent`() {
     assertEquals("computer", AirPlayTxtParser.parse(mapOf("model" to "Mac17,4")).deviceClass)
   }
+
+  // Feature strings captured from real receivers on the test network.
+  @Test
+  fun `video support comes from feature bit 49`() {
+    fun video(features: String) = AirPlayTxtParser.parse(mapOf("features" to features)).supportsVideo
+    // Roku (AirPlay SDK TV): no AirPlay 2 bit 27, but plays video.
+    assertEquals(true, video("0x7F8AD0,0x38BCF46"))
+    assertEquals(true, video("0x4A7FDFD5,0xBC177FDE")) // Apple TV 4K
+    assertEquals(true, video("0x4A7FCFD5,0x38174FDE")) // Mac mini
+    assertEquals(false, video("0x4A7FCA00,0xBC354BD0")) // HomePod
+    assertEquals(false, video("0x5A7FFFF7")) // low word only
+  }
 }

@@ -47,6 +47,9 @@ internal class CastEventBridge(private val owner: TrackPlayer) {
   private var lastPositionMs: Long = 0L
   private var lastTrackIndex: Int = -1
 
+  /** The session the collector last attached to (null while local). */
+  private var currentSession: CastSession.RemotePlayer? = null
+
   fun start() {
     scope.launch {
       PlaybackStateRouter.activeFlow.collectLatest { session ->
@@ -54,13 +57,18 @@ internal class CastEventBridge(private val owner: TrackPlayer) {
         sessionJob = null
         // Detach the local video surface while casting; reattach on handback.
         owner.refreshVideoOutput()
+        val previous = currentSession
+        currentSession = session
         if (session == null) {
           // Returning to local — seek the local engine to where the
-          // receiver left off and stay paused (the user resumes locally).
-          owner.resumeLocalAfterCast(
-            trackIndex = lastTrackIndex,
-            positionMs = lastPositionMs,
-          )
+          // receiver left off and stay paused (the user resumes locally),
+          // unless the session handed playback on itself.
+          if (previous?.resumesLocalOnClose != false) {
+            owner.resumeLocalAfterCast(
+              trackIndex = lastTrackIndex,
+              positionMs = lastPositionMs,
+            )
+          }
           return@collectLatest
         }
         // New session — reset the snapshot, then hand off current local

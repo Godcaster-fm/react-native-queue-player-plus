@@ -427,6 +427,9 @@ internal class AirPlayDiscovery(private val context: Context) {
                 mergedExtras[k] = v
             } else if (k == "raopServiceSeen" || k == "airplayServiceSeen") {
                 mergedExtras[k] = v
+            } else if (k == EXTRA_SUPPORTS_VIDEO && v == "true") {
+                // Either record advertising video is enough.
+                mergedExtras[k] = v
             }
         }
         // Prefer "2" over "1" — the _airplay._tcp service carries the
@@ -451,6 +454,7 @@ internal class AirPlayDiscovery(private val context: Context) {
         val extras = LinkedHashMap<String, String>()
         extras["deviceClass"] = parsed.deviceClass
         extras["supportsAirPlay2"] = parsed.supportsAirPlay2.toString()
+        extras[EXTRA_SUPPORTS_VIDEO] = parsed.supportsVideo.toString()
         if (svcInfo.serviceType.contains("airplay", ignoreCase = true)) {
             extras["airplayServiceSeen"] = "true"
         }
@@ -496,6 +500,9 @@ internal class AirPlayDiscovery(private val context: Context) {
         val MAC_WITH_COLONS = Regex("^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$")
     }
 }
+
+/** Receiver extra: "true" when the receiver plays video URLs (feature bit 49). */
+internal const val EXTRA_SUPPORTS_VIDEO = "supportsVideo"
 
 /**
  * The receivers a picker should show given whether Mac computers are

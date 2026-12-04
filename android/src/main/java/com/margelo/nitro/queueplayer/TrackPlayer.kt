@@ -1583,7 +1583,14 @@ class TrackPlayer : HybridTrackPlayerSpec(), PlaybackEngineDelegate {
     val snapshot = onMain {
       val engine = serviceBinder?.engine
       val positionMs = engine?.currentPositionMs ?: 0L
-      val playing = engine?.isPlaying ?: false
+      // A track still buffering toward playback (e.g. just skipped to)
+      // counts as playing, or the receiver would start it paused.
+      val playing = engine != null && (
+        engine.isPlaying || (
+          engine.mediaSessionPlayer.playWhenReady &&
+            engine.mediaSessionPlayer.playbackState != androidx.media3.common.Player.STATE_ENDED
+          )
+        )
       // Silence local immediately (after the state read) so the device
       // speaker doesn't overlap the receiver during the load round-trip.
       engine?.pause()
@@ -1615,6 +1622,28 @@ class TrackPlayer : HybridTrackPlayerSpec(), PlaybackEngineDelegate {
       Log.w(PLAYER_LOG_TAG, "Cast handoff failed; staying on local playback", t)
       if (snapshot.playing) onMain { serviceBinder?.engine?.play() }
     }
+  }
+
+  /** Main thread: (index, playWhenReady) for the next AirPlay engine install. */
+  private var pendingAirplayAudioResume: Pair<Int, Boolean>? = null
+
+  /**
+   * AirPlay video mode is handing track [index] to the AirPlay audio
+   * stream. The engine swap that installs the audio stream's engine starts
+   * there, playing when [play].
+   */
+  internal fun prepareAirplayAudioResume(index: Int, play: Boolean) {
+    // Posted, not synced: the caller may be a cast worker the main thread
+    // is blocked on. FIFO ordering keeps it ahead of the session install
+    // that triggers the swap.
+    mainHandler.post { pendingAirplayAudioResume = index to play }
+  }
+
+  /** Whether the current track is a video track (any thread). */
+  internal fun currentTrackIsVideo(): Boolean {
+    val q = tracks
+    val idx = currentTrackIndex
+    return idx in q.indices && q[idx].isVideo == true
   }
 
   private data class CastHandoffSnapshot(
@@ -2740,9 +2769,9 @@ class TrackPlayer : HybridTrackPlayerSpec(), PlaybackEngineDelegate {
     // installing the new engine because `swapEngine` releases the
     // old one. The wasPlaying capture is what carries playback
     // continuity across the immediate engine swap.
-    val resumeMs = (activeEngine?.currentPositionMs ?: 0L).coerceAtLeast(0L)
-    val resumeIndex = currentTrackIndex
-    val wasPlaying = activeEngine?.isPlaying ?: false
+    var resumeMs = (activeEngine?.currentPositionMs ?: 0L).coerceAtLeast(0L)
+    var resumeIndex = currentTrackIndex
+    var wasPlaying = activeEngine?.isPlaying ?: false
     // Per-leg fresh factory for CrossfadeEngine (sharing factories
     // across two ExoPlayer instances is a documented Media3
     // anti-pattern); GaplessEngine needs only one.
@@ -2760,6 +2789,16 @@ class TrackPlayer : HybridTrackPlayerSpec(), PlaybackEngineDelegate {
     val airplaySink =
       (com.margelo.nitro.queueplayer.cast.CastSinkRouter.activeSession()
         as? com.margelo.nitro.queueplayer.cast.CastSession.PcmStream)?.audioSink()
+    // AirPlay video mode handing an audio track back to the AirPlay audio
+    // stream: start that track from the top, playing if the video session was.
+    val handback = pendingAirplayAudioResume.takeIf { airplaySink != null }
+    if (airplaySink != null) pendingAirplayAudioResume = null
+    if (handback != null && handback.first in tracks.indices) {
+      resumeIndex = handback.first
+      resumeMs = 0L
+      wasPlaying = handback.second
+      currentTrackIndex = resumeIndex
+    }
 
     val newEngine: PlaybackEngine = when {
       airplaySink != null -> AirPlayEngine(
@@ -4412,6 +4451,14 @@ class TrackPlayer : HybridTrackPlayerSpec(), PlaybackEngineDelegate {
       recomputeFullyBuffered()
       refreshVideoOutput()
       trackChangeListeners.forEach { it(track, currentTrackIndex.toDouble(), translated, transitionGapMs) }
+      // A video track became current while streaming AirPlay audio: let the
+      // cast layer move it to the receiver's own video player.
+      if (track?.isVideo == true &&
+        com.margelo.nitro.queueplayer.cast.PlaybackStateRouter.activeRemote() == null &&
+        com.margelo.nitro.queueplayer.cast.CastSinkRouter.activeSession() != null
+      ) {
+        airplayVideoTrackListener?.invoke()
+      }
     }
 
     // Native auto-advance (REASON_AUTO / REASON_REPEAT) shifts
@@ -5128,6 +5175,13 @@ class TrackPlayer : HybridTrackPlayerSpec(), PlaybackEngineDelegate {
     @Volatile
     var current: TrackPlayer? = null
       private set
+
+    /**
+     * Set by `CastManager`: called on the main thread when a video track
+     * becomes current while AirPlay audio is streaming.
+     */
+    @Volatile
+    internal var airplayVideoTrackListener: (() -> Unit)? = null
 
     init {
       // One process-wide listener on the cast route, forwarding to whichever

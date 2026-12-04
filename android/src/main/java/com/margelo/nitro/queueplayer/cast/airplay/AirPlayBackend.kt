@@ -516,6 +516,48 @@ internal class AirPlayBackend(private val context: Context) : CastBackend {
         return PairedSession(AirPlay2Session(context, newHandle, host, port), pending.receiverId)
     }
 
+    /**
+     * `true` when [receiverId] can play video URLs itself (AirPlay 2 receiver
+     * advertising feature bit 49 — Apple TV, Mac, AirPlay SDK TVs).
+     */
+    fun supportsVideo(receiverId: String): Boolean {
+        val receiver = discovery.findReceiver(receiverId) ?: return false
+        return receiver.protocolVersion == "2" && receiver.extras[EXTRA_SUPPORTS_VIDEO] == "true"
+    }
+
+    /**
+     * Open a paired video control link to [receiverId] (blocking — call off
+     * the main thread). Uses the same stored auth key / password as the audio
+     * connection; a receiver that would need a fresh PIN fails here, since the
+     * audio session that preceded this already completed any pairing.
+     */
+    fun openVideoLink(receiverId: String): AirPlayVideoLink {
+        val receiver = discovery.findReceiver(receiverId)
+            ?: throw IllegalStateException("Receiver $receiverId is no longer visible on the network")
+        val host = receiver.extras["host"]
+            ?: throw IllegalStateException("Receiver $receiverId has no host address in extras")
+        val port = receiver.extras["port"]?.toIntOrNull() ?: DEFAULT_RTSP_PORT
+
+        val handle = AirPlay2JNI.nativeAp2Open(host, port, SAMPLE_RATE, SAMPLE_SIZE, CHANNELS, AP2_CONNECT_VOLUME)
+        check(handle != 0L) { "libairplay2 nativeAp2Open failed for $host:$port" }
+        AirPlay2JNI.nativeAp2SetDeviceName(handle, clientName)
+        receiver.extras["deviceid"]?.let { deviceId ->
+            authPrefs.getString("pw_$deviceId", null)?.takeIf { it.isNotEmpty() }
+                ?.let { AirPlay2JNI.nativeAp2SetPassword(handle, it) }
+            authPrefs.getString("key_$deviceId", null)
+                ?.let { AirPlay2JNI.nativeAp2SetAuthKey(handle, it) }
+        }
+        if (!AirPlay2JNI.nativeAp2ConnectVideo(handle)) {
+            AirPlay2JNI.nativeAp2Destroy(handle)
+            throw java.io.IOException("AirPlay video link to ${receiver.name} ($host:$port) failed")
+        }
+        Log.i(TAG, "Video link open to ${receiver.name} ($host:$port)")
+        return NativeAirPlayVideoLink(handle)
+    }
+
+    /** mDNS device id (MAC form) for [receiverId], used to name the control channel. */
+    fun deviceId(receiverId: String): String? = discovery.findReceiver(receiverId)?.extras?.get("deviceid")
+
     /** Destroy any stale pending pairing handle. */
     private fun destroyPendingPair() {
         val stale = synchronized(this) {

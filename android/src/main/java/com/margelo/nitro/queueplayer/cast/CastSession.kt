@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.StateFlow
  *   1 and AirPlay 2 both fit here.
  * - [RemotePlayer] — receiver decodes; ExoPlayer goes idle and the
  *   session forwards transport commands to the remote device.
- *   Chromecast + future DLNA/Sonos fit here.
+ *   Chromecast and AirPlay video (`AirPlayVideoSession`) fit here.
  */
 sealed class CastSession {
 
@@ -67,6 +67,16 @@ sealed class CastSession {
      * `media3-cast`. Default null.
      */
     open val mediaSessionPlayer: Player? = null
+
+    /**
+     * Whether ending this session hands playback back to the local engine at
+     * the receiver's last track + position (the normal cast->local handback).
+     * `false` when the session ends because playback moves on elsewhere —
+     * an AirPlay video session handing an audio track back to the AirPlay
+     * audio stream, which positions the engine itself.
+     */
+    open val resumesLocalOnClose: Boolean
+      get() = true
 
     /**
      * Push the full [items] queue to the receiver starting at
