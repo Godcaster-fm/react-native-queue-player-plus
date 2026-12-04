@@ -228,6 +228,9 @@ export interface PlayerConfig {
    *   the audio, so EQ, ReplayGain, crossfade, the visualizer and
    *   end-of-track events may not behave as they do on local output.
    *
+   * Tracks with `isVideo: true` always use external playback while they are
+   * current, whatever this field says, so the receiver shows the picture.
+   *
    * **iOS only.** Android ignores this field. Pinned at `configure()`; a
    * re-`configure()` rebuilds the engine with the new value.
    */

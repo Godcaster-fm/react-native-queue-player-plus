@@ -145,7 +145,7 @@ public enum AVQueueBuilder {
     item?.suppliedReplayGain = SuppliedReplayGain.from(track: track)
     // The AirPlay receiver reads its title / artist / album from the item when
     // it plays the URL itself. Artwork follows once it resolves.
-    if config.allowsExternalPlayback == true, let item {
+    if ExternalPlaybackMetadata.usesExternalPlayback(track, config: config), let item {
       ExternalPlaybackMetadata.applyText(track, to: item)
     }
     return item

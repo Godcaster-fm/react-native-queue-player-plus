@@ -15,6 +15,13 @@ enum ExternalPlaybackMetadata {
   /// source image from riding along with every item.
   private static let maxArtworkEdge: CGFloat = 1024
 
+  /// Whether `track` is handed to an AirPlay receiver to play itself. Video
+  /// always is, whatever `PlayerConfig.allowsExternalPlayback` says: streaming
+  /// only the audio to the receiver would leave the picture on the phone.
+  static func usesExternalPlayback(_ track: TrackItem?, config: PlayerConfig) -> Bool {
+    config.allowsExternalPlayback == true || track?.isVideo == true
+  }
+
   /// Replace the text fields on `item`, keeping any artwork already set.
   static func applyText(_ track: TrackItem, to item: AVPlayerItem) {
     let artwork = item.externalMetadata.filter { $0.identifier == .commonIdentifierArtwork }
@@ -85,14 +92,14 @@ extension TrackPlayer {
   ) -> [AVPlayerItem] {
     let items = AVQueueBuilder.buildPlayerItems(
       tracks: tracks, queueItemIds: queueItemIds, config: config, server: server)
-    guard config.allowsExternalPlayback == true else { return items }
-    var artworkById: [String: String?] = [:]
-    for (id, track) in zip(queueItemIds, tracks) where artworkById[id] == nil {
-      artworkById[id] = track.artworkUrl
+    var trackById: [String: TrackItem] = [:]
+    for (id, track) in zip(queueItemIds, tracks) where trackById[id] == nil {
+      trackById[id] = track
     }
     for item in items {
-      guard let id = item.queueItemId else { continue }
-      stampExternalPlaybackArtwork(url: artworkById[id] ?? nil, on: item)
+      guard let id = item.queueItemId, let track = trackById[id],
+            ExternalPlaybackMetadata.usesExternalPlayback(track, config: config) else { continue }
+      stampExternalPlaybackArtwork(url: track.artworkUrl, on: item)
     }
     return items
   }
@@ -117,7 +124,9 @@ extension TrackPlayer {
   internal func applyExternalPlaybackArtwork(_ image: UIImage, for queueItemId: String?) {
     guard let queueItemId else { return }
     playerQueue.async { [weak self] in
-      guard let self, self.config.allowsExternalPlayback == true, let engine = self.engine else { return }
+      guard let self, let engine = self.engine,
+            ExternalPlaybackMetadata.usesExternalPlayback(self.track(forQueueItemId: queueItemId), config: self.config)
+      else { return }
       let items = engine.allMediaItems.filter { $0.queueItemId == queueItemId }
       guard !items.isEmpty, let data = ExternalPlaybackMetadata.artworkData(image) else { return }
       items.forEach { ExternalPlaybackMetadata.applyArtwork(data, to: $0) }
@@ -127,9 +136,34 @@ extension TrackPlayer {
   /// Re-stamp the text fields on the items for `queueItemId` after a
   /// metadata edit. Must run on `playerQueue`.
   internal func refreshExternalPlaybackText(_ track: TrackItem, for queueItemId: String) {
-    guard config.allowsExternalPlayback == true, let engine else { return }
+    guard ExternalPlaybackMetadata.usesExternalPlayback(track, config: config), let engine else { return }
     engine.allMediaItems
       .filter { $0.queueItemId == queueItemId }
       .forEach { ExternalPlaybackMetadata.applyText(track, to: $0) }
+  }
+
+  private func track(forQueueItemId id: String) -> TrackItem? {
+    queueItemIds.firstIndex(of: id).flatMap { tracks[safe: $0] }
+  }
+
+  /// Point the engine's players at external playback for the current track:
+  /// on for video, `PlayerConfig.allowsExternalPlayback` otherwise. Only takes
+  /// effect while an AirPlay route is active. Must run on `playerQueue`.
+  internal func refreshExternalPlaybackPolicy() {
+    guard let engine else { return }
+    let allowed = ExternalPlaybackMetadata.usesExternalPlayback(
+      tracks[safe: currentTrackIndex], config: config)
+    let players: [AVPlayer]
+    if let crossfade = engine as? CrossfadeEngine {
+      players = [crossfade.leadingPlayer, crossfade.standbyPlayer]
+    } else if let gapless = engine as? GaplessEngine {
+      players = [gapless.player]
+    } else {
+      players = []
+    }
+    // Only write on change: each write can renegotiate the AirPlay route.
+    for player in players where player.allowsExternalPlayback != allowed {
+      player.allowsExternalPlayback = allowed
+    }
   }
 }

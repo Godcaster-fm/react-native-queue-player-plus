@@ -4,6 +4,7 @@ import UIKit
 internal extension TrackPlayer {
   /// Called on playerQueue; UI listeners hop to main with this snapshot.
   func refreshVideoOutput() {
+    refreshExternalPlaybackPolicy()
     guard !videoOutputListeners.isEmpty else { return }
     let output: AVPlayer?
     if tracks.indices.contains(currentTrackIndex), tracks[currentTrackIndex].isVideo == true {
