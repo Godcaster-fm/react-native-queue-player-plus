@@ -292,6 +292,37 @@ test('using transport controls resets the inactivity timer', async () => {
   }
 });
 
+test('resizing reveals controls without remounting the video or keeping controls permanently visible', async () => {
+  jest.useFakeTimers();
+  try {
+    await act(async () => { renderer = create(<Video />); });
+    const nativeView = renderer.root.findByType('QueueVideoView' as any);
+    const overlay = () => renderer.root.findAll(node =>
+      node.props.pointerEvents === 'box-none' && node.props.onLayout)[0];
+    const resize = (width: number, height: number) => act(() => {
+      overlay().props.onLayout({ nativeEvent: { layout: { width, height } } });
+    });
+    resize(640, 360);
+    act(() => jest.advanceTimersByTime(3000));
+    expect(control('Play')).toBeUndefined();
+    resize(240, 135);
+    expect(control('Play')).toBeDefined();
+    expect(control('Enter fullscreen')).toBeDefined();
+    expect(renderer.root.findByType('QueueVideoView' as any)).toBe(nativeView);
+    act(() => jest.advanceTimersByTime(2500));
+    resize(240, 135);
+    act(() => jest.advanceTimersByTime(500));
+    expect(control('Play')).toBeUndefined();
+    resize(240, 200);
+    expect(control('Play')).toBeDefined();
+    expect(getTrackPlayer().play).not.toHaveBeenCalled();
+    expect(getTrackPlayer().pause).not.toHaveBeenCalled();
+  } finally {
+    act(() => renderer.unmount());
+    jest.useRealTimers();
+  }
+});
+
 test.each(['onResponderRelease', 'onResponderTerminate'])('scrubbing keeps controls visible until %s', async endGesture => {
   jest.useFakeTimers();
   try {

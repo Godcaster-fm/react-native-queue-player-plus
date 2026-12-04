@@ -106,6 +106,7 @@ function VideoControls({ onControlError, onInteractionChange, onActivity, fullsc
 /** Keep visibility separate from the native picture so hiding never detaches video. */
 function VideoControlsOverlay({ onControlError, fullscreen, onToggleFullscreen }: Pick<VideoProps, 'onControlError'> & FullscreenControlsProps) {
   const [visible, setVisible] = useState(true);
+  const size = useRef({ width: 0, height: 0 });
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const interacting = useRef(false);
   const clearTimer = useCallback(() => {
@@ -130,7 +131,14 @@ function VideoControlsOverlay({ onControlError, fullscreen, onToggleFullscreen }
   }, [showControls, clearTimer]);
 
   return (
-    <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
+    <View pointerEvents="box-none" style={StyleSheet.absoluteFill}
+      onLayout={({ nativeEvent: { layout } }) => {
+        if (layout.width <= 0 || layout.height <= 0) return;
+        if (size.current.width !== layout.width || size.current.height !== layout.height) {
+          size.current = { width: layout.width, height: layout.height };
+          showControls();
+        }
+      }}>
       <Pressable
         style={StyleSheet.absoluteFill}
         accessibilityRole="button"
@@ -189,8 +197,13 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0, 0, 0, 0.65)',
   },
   transport: {
-    flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-evenly', alignItems: 'center',
+    flexDirection: 'row', alignItems: 'center',
   },
-  button: { minHeight: 48, minWidth: 48, padding: 10, justifyContent: 'center', alignItems: 'center' },
+  // Equal flexible slots refit on every layout, without wrapping into a clipped
+  // second row in short players. Keep vertical touch targets at least 48 points.
+  button: {
+    flex: 1, minWidth: 0, minHeight: 48, paddingVertical: 10,
+    justifyContent: 'center', alignItems: 'center',
+  },
   dimmed: { opacity: 0.4 },
 });
