@@ -256,10 +256,21 @@ extension TrackPlayer {
         self.pendingStateChangeReason = self.pendingStateChangeReason ?? .user
         let shouldResumeVideo = self.tracks[safe: self.currentTrackIndex]?.isVideo == true
           && self.wantsToPlay && !self.isInterrupted
+        // Under AirPlay external playback the receiver fetches and decodes the
+        // media itself. A frame-exact seek forces it to decode forward from the
+        // previous keyframe, and with stall-waiting off (the gapless flip)
+        // nothing restarts it once it has re-buffered — the picture freezes.
+        // The local item's keep-up KVO never fires either, so stall recovery
+        // can't rescue it. Let the receiver pick a keyframe and own buffering.
+        let isExternal = player.isExternalPlaybackActive
+        if isExternal {
+          player.automaticallyWaitsToMinimizeStalling = true
+        }
+        let tolerance: CMTime = isExternal ? .positiveInfinity : .zero
         player.seek(
           to: CMTime(seconds: seekTarget, preferredTimescale: CMTimeScale(NSEC_PER_SEC)),
-          toleranceBefore: .zero,
-          toleranceAfter: .zero
+          toleranceBefore: tolerance,
+          toleranceAfter: tolerance
         ) { finished in
           // This closure captures `player`, so a teardown that drops every
           // other reference cannot deallocate it with the seek still pending.
@@ -272,7 +283,9 @@ extension TrackPlayer {
             // run while AVFoundation is seeking.
             if finished, shouldResumeVideo, self.wantsToPlay, !self.isInterrupted,
                !self.reachedQueueEnd, self.player === player, player.currentItem === item,
-               item.status != .failed, player.timeControlStatus == .paused {
+               item.status != .failed,
+               player.timeControlStatus == .paused
+                || (isExternal && player.timeControlStatus != .playing) {
               self.beginPlayback()
             }
             // Surface the new scrubber position to the lock-screen /

@@ -802,7 +802,9 @@ extension TrackPlayer {
   private func dispatchItemStatus(_ item: AVPlayerItem) {
     switch item.status {
     case .readyToPlay:
-      if self.gaplessFlipArmed, let player = self.player {
+      // Not under AirPlay external playback: there the receiver buffers on its
+      // own and needs stall-waiting on to resume after a seek or rebuffer.
+      if self.gaplessFlipArmed, let player = self.player, !player.isExternalPlaybackActive {
         player.automaticallyWaitsToMinimizeStalling = false
         self.gaplessFlipArmed = false
       }
