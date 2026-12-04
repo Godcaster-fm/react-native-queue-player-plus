@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View, type ViewProps } from 'react-native';
+import { Modal, Pressable, SafeAreaView, StatusBar, StyleSheet, View, type ViewProps } from 'react-native';
 import { getHostComponent } from 'react-native-nitro-modules';
 import { getTrackPlayer } from './clients';
 import { useActiveTrack } from './hooks/useActiveTrack';
@@ -15,13 +15,18 @@ const NativeVideo = getHostComponent<QueueVideoViewProps, {}>(
 );
 
 export interface VideoProps extends ViewProps {
-  /** Show track navigation, play/pause, and configured interval controls. Default true. */
+  /** Show transport, scrubber, and fullscreen controls. Default true. */
   controls?: boolean;
   /** Receives rejected transport actions. Defaults to logging a warning. */
   onControlError?: (error: unknown) => void;
 }
 
-function VideoControls({ onControlError, onInteractionChange, onActivity }: Pick<VideoProps, 'onControlError'> & {
+type FullscreenControlsProps = {
+  fullscreen: boolean;
+  onToggleFullscreen: () => void;
+};
+
+function VideoControls({ onControlError, onInteractionChange, onActivity, fullscreen, onToggleFullscreen }: Pick<VideoProps, 'onControlError'> & FullscreenControlsProps & {
   onInteractionChange: (active: boolean) => void;
   onActivity: () => void;
 }) {
@@ -91,13 +96,14 @@ function VideoControls({ onControlError, onInteractionChange, onActivity }: Pick
           ? player.pause() : player.play())}
       {interval && button('forward', `Forward ${options.forwardJumpInterval}s`, () => jump(true), false, options.forwardJumpInterval)}
       {button('next', 'Next', () => player.skipToNext(), !canSkipNext)}
+      {button(fullscreen ? 'fullscreen-exit' : 'fullscreen', fullscreen ? 'Exit fullscreen' : 'Enter fullscreen', async () => onToggleFullscreen())}
       </View>
     </View>
   );
 }
 
 /** Keep visibility separate from the native picture so hiding never detaches video. */
-function VideoControlsOverlay({ onControlError }: Pick<VideoProps, 'onControlError'>) {
+function VideoControlsOverlay({ onControlError, fullscreen, onToggleFullscreen }: Pick<VideoProps, 'onControlError'> & FullscreenControlsProps) {
   const [visible, setVisible] = useState(true);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const interacting = useRef(false);
@@ -131,6 +137,7 @@ function VideoControlsOverlay({ onControlError }: Pick<VideoProps, 'onControlErr
         onPress={showControls}
       />
       {visible && <VideoControls onControlError={onControlError}
+        fullscreen={fullscreen} onToggleFullscreen={onToggleFullscreen}
         onInteractionChange={onInteractionChange} onActivity={showControls} />}
     </View>
   );
@@ -141,18 +148,38 @@ function VideoControlsOverlay({ onControlError }: Pick<VideoProps, 'onControlErr
  */
 export function Video({ controls = true, onControlError, style, children, ...props }: VideoProps) {
   const { track, index } = useActiveTrack();
+  const [fullscreen, setFullscreen] = useState(false);
+  useEffect(() => {
+    if (track?.isVideo !== true || !controls) setFullscreen(false);
+  }, [track?.isVideo, controls]);
   if (track?.isVideo !== true) return null;
+  const content = (
+    <>
+      <NativeVideo style={StyleSheet.absoluteFill} player={getTrackPlayer()} />
+      {controls && <VideoControlsOverlay key={`${index}:${track.url}`} onControlError={onControlError}
+        fullscreen={fullscreen} onToggleFullscreen={() => setFullscreen(value => !value)} />}
+      {children}
+    </>
+  );
   return (
     <View {...props} style={[styles.container, style]}>
-      <NativeVideo style={StyleSheet.absoluteFill} player={getTrackPlayer()} />
-      {controls && <VideoControlsOverlay key={`${index}:${track.url}`} onControlError={onControlError} />}
-      {children}
+      {fullscreen ? (
+        <Modal visible presentationStyle="fullScreen" animationType="none"
+          supportedOrientations={['portrait', 'landscape']}
+          onRequestClose={() => setFullscreen(false)}>
+          <StatusBar hidden />
+          <SafeAreaView style={styles.fullscreen}>
+            <View style={styles.fullscreen}>{content}</View>
+          </SafeAreaView>
+        </Modal>
+      ) : content}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { backgroundColor: 'black', overflow: 'hidden' },
+  fullscreen: { flex: 1, backgroundColor: 'black' },
   controls: {
     position: 'absolute', bottom: 0, left: 0, right: 0,
     backgroundColor: 'rgba(0, 0, 0, 0.65)',

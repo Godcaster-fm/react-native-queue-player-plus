@@ -1,7 +1,7 @@
 import React from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, beforeEach, expect, jest, test } from '@jest/globals';
-import { StyleSheet } from 'react-native';
+import { Modal, StyleSheet } from 'react-native';
 import { Video } from '../Video';
 import { getTrackPlayer } from '../clients';
 import type { TrackItem } from '../types';
@@ -71,6 +71,43 @@ test('unmount removes subscriptions', async () => {
 
 const control = (label: string) => renderer.root.findAll(node => node.props.accessibilityRole === 'button' &&
     node.props.accessibilityLabel === label)[0];
+
+test.each(['button', 'back'])('fullscreen exits via %s and preserves the queue player and inline layout', async exit => {
+  await act(async () => { renderer = create(<Video style={{ height: 240 }} />); });
+  await act(async () => { control('Enter fullscreen').props.onPress(); });
+  expect(renderer.root.findByType(Modal).props.presentationStyle).toBe('fullScreen');
+  expect(renderer.root.findAllByType('QueueVideoView' as any)).toHaveLength(1);
+  expect(renderer.root.findByType('QueueVideoView' as any).props.player).toBe(getTrackPlayer());
+  expect(control('Exit fullscreen')).toBeDefined();
+  await act(async () => {
+    if (exit === 'button') control('Exit fullscreen').props.onPress();
+    else renderer.root.findByType(Modal).props.onRequestClose();
+  });
+  expect(renderer.root.findAllByType(Modal)).toHaveLength(0);
+  expect(control('Enter fullscreen')).toBeDefined();
+  expect(StyleSheet.flatten((renderer.toJSON() as any).props.style).height).toBe(240);
+  expect(getTrackPlayer().play).not.toHaveBeenCalled();
+  expect(getTrackPlayer().pause).not.toHaveBeenCalled();
+  expect(getTrackPlayer().seekTo).not.toHaveBeenCalled();
+});
+
+test('switching to audio closes fullscreen and the next video starts inline', async () => {
+  await act(async () => { renderer = create(<Video />); });
+  await act(async () => { control('Enter fullscreen').props.onPress(); });
+  act(() => trackListener({ url: 'audio.mp3' }, 1, 'auto-advance'));
+  expect(renderer.toJSON()).toBeNull();
+  act(() => trackListener(video, 2, 'auto-advance'));
+  expect(renderer.root.findAllByType(Modal)).toHaveLength(0);
+  expect(control('Enter fullscreen')).toBeDefined();
+});
+
+test('turning off controls exits fullscreen', async () => {
+  await act(async () => { renderer = create(<Video />); });
+  await act(async () => { control('Enter fullscreen').props.onPress(); });
+  await act(async () => { renderer.update(<Video controls={false} />); });
+  expect(renderer.root.findAllByType(Modal)).toHaveLength(0);
+  expect(renderer.root.findAllByType('QueueVideoView' as any)).toHaveLength(1);
+});
 
 test('controls dispatch transport actions and respect queue boundaries', async () => {
   await act(async () => { renderer = create(<Video />); });

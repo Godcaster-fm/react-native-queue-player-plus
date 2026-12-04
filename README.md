@@ -61,6 +61,9 @@ Live and unknown-duration videos hide the scrubber. Rebuild Android to include
 the live-duration detection (including live HLS DVR windows).
 Controls hide after three seconds of inactivity. Tap the video to show them again;
 using a control restarts the timer, and scrubbing keeps them visible until release.
+The fullscreen button opens the video above the app, with diagonal arrow icons on
+iOS and Material-style corner icons on Android. Use the exit button or Android
+Back to return to the inline viewer. Playback continues on the same queue player.
 The viewer does not start playback automatically. Unmounting it detaches the picture without stopping playback.
 Mount one viewer at a time. Video playback requires a format supported by the
 platform's native decoder; `isVideo` identifies the track, it does not convert it.

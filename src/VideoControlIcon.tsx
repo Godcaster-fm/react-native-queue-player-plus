@@ -1,7 +1,7 @@
 import React from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 
-export type VideoControlIconName = 'previous' | 'next' | 'play' | 'pause' | 'back' | 'forward';
+export type VideoControlIconName = 'previous' | 'next' | 'play' | 'pause' | 'back' | 'forward' | 'fullscreen' | 'fullscreen-exit';
 
 /** Vector shapes keep transport icons sharp without requiring an icon font. */
 export function VideoControlIcon({ name, seconds }: {
@@ -12,6 +12,8 @@ export function VideoControlIcon({ name, seconds }: {
   const backwards = name === 'previous' || name === 'back';
   const track = name === 'previous' || name === 'next';
   const jump = name === 'back' || name === 'forward';
+  const fullscreen = name === 'fullscreen' || name === 'fullscreen-exit';
+  const collapse = name === 'fullscreen-exit';
   return (
     <View
       accessible={false}
@@ -20,7 +22,29 @@ export function VideoControlIcon({ name, seconds }: {
       pointerEvents="none"
       style={styles.icon}
     >
-      {jump ? (
+      {fullscreen ? (
+        ios ? (
+          // iOS uses diagonal expand/contract arrows.
+          <>
+            <View style={[styles.diagonalArrow, styles.upperArrow, collapse && styles.inwardArrow]}>
+              <View style={styles.diagonalShaft} />
+              <View style={styles.diagonalHead} />
+            </View>
+            <View style={[styles.diagonalArrow, styles.lowerArrow, collapse && styles.outwardArrow]}>
+              <View style={styles.diagonalShaft} />
+              <View style={styles.diagonalHead} />
+            </View>
+          </>
+        ) : (
+          // Material fullscreen/fullscreen_exit use four right-angle corners.
+          <>
+            <View style={[styles.corner, styles.topLeft, collapse && styles.contractCorner]} />
+            <View style={[styles.corner, styles.topRight, collapse && styles.contractCorner]} />
+            <View style={[styles.corner, styles.bottomLeft, collapse && styles.contractCorner]} />
+            <View style={[styles.corner, styles.bottomRight, collapse && styles.contractCorner]} />
+          </>
+        )
+      ) : jump ? (
         <>
           <View style={[styles.arc, backwards ? styles.backArc : styles.forwardArc]} />
           <View style={[styles.arrow, backwards ? styles.backArrow : styles.forwardArrow]} />
@@ -56,6 +80,25 @@ const styles = StyleSheet.create({
   trackBar: { width: 3, height: 18, backgroundColor: 'white' },
   pauseBar: { width: 6, height: 21, marginHorizontal: 3, backgroundColor: 'white' },
   rounded: { borderRadius: 1.5 },
+  corner: { position: 'absolute', width: 8, height: 8, borderColor: 'white' },
+  topLeft: { top: 4, left: 4, borderTopWidth: 2, borderLeftWidth: 2 },
+  topRight: { top: 4, right: 4, borderTopWidth: 2, borderRightWidth: 2 },
+  bottomLeft: { bottom: 4, left: 4, borderBottomWidth: 2, borderLeftWidth: 2 },
+  bottomRight: { bottom: 4, right: 4, borderBottomWidth: 2, borderRightWidth: 2 },
+  contractCorner: { transform: [{ rotate: '180deg' }] },
+  diagonalArrow: { position: 'absolute', width: 11, height: 11 },
+  upperArrow: { top: 3, right: 3 },
+  lowerArrow: { bottom: 3, left: 3, transform: [{ rotate: '180deg' }] },
+  inwardArrow: { transform: [{ rotate: '180deg' }] },
+  outwardArrow: { transform: [{ rotate: '0deg' }] },
+  diagonalShaft: {
+    position: 'absolute', width: 13, height: 2, top: 4.5, left: -1,
+    backgroundColor: 'white', borderRadius: 1, transform: [{ rotate: '-45deg' }],
+  },
+  diagonalHead: {
+    position: 'absolute', top: 0, right: 0, width: 8, height: 8,
+    borderTopWidth: 2, borderRightWidth: 2, borderColor: 'white', borderRadius: 1,
+  },
   arc: {
     position: 'absolute', width: 24, height: 24, borderRadius: 12,
     borderWidth: 2, borderColor: 'white', borderTopColor: 'transparent',
