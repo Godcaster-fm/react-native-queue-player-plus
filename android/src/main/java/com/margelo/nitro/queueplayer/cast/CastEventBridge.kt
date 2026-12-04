@@ -52,6 +52,8 @@ internal class CastEventBridge(private val owner: TrackPlayer) {
       PlaybackStateRouter.activeFlow.collectLatest { session ->
         sessionJob?.cancel()
         sessionJob = null
+        // Detach the local video surface while casting; reattach on handback.
+        owner.refreshVideoOutput()
         if (session == null) {
           // Returning to local — seek the local engine to where the
           // receiver left off and stay paused (the user resumes locally).

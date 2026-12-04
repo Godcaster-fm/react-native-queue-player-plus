@@ -17,4 +17,6 @@ data class CastMediaItem(
   val durationMs: Long? = null,
   val contentType: String? = null,
   val headers: Map<String, String>? = null,
+  /** Video items render on the receiver's screen; audio items show [artwork]. */
+  val isVideo: Boolean = false,
 )

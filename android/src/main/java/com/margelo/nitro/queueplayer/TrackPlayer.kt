@@ -342,7 +342,10 @@ class TrackPlayer : HybridTrackPlayerSpec(), PlaybackEngineDelegate {
 
   internal fun refreshVideoOutput() {
     if (videoOutputListeners.isEmpty) return
-    val output = if (configured && tracks.getOrNull(currentTrackIndex)?.isVideo == true) {
+    // While a Chromecast receiver is playing, video renders on the receiver
+    // only; the parked local engine must not show a frozen frame.
+    val casting = com.margelo.nitro.queueplayer.cast.PlaybackStateRouter.activeRemote() != null
+    val output = if (configured && !casting && tracks.getOrNull(currentTrackIndex)?.isVideo == true) {
       val engine = serviceBinder?.engine
       (engine as? CrossfadeEngine)?.videoPlayer ?: engine?.mediaSessionPlayer
     } else null

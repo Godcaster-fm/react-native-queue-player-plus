@@ -29,7 +29,11 @@ internal class CastMediaItemConverter : MediaItemConverter {
 
     val metadata = Media3Metadata.Builder()
       .setTitle(castMeta?.getString(CastMetadata.KEY_TITLE))
-      .setArtist(castMeta?.getString(CastMetadata.KEY_ARTIST))
+      // Video items carry the artist as the MOVIE subtitle (MediaInfoBuilder).
+      .setArtist(
+        castMeta?.getString(CastMetadata.KEY_ARTIST)
+          ?: castMeta?.getString(CastMetadata.KEY_SUBTITLE)
+      )
       .setAlbumTitle(castMeta?.getString(CastMetadata.KEY_ALBUM_TITLE))
       .apply { castMeta?.images?.firstOrNull()?.url?.let { setArtworkUri(it) } }
       .build()

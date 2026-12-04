@@ -1,5 +1,7 @@
 package com.margelo.nitro.queueplayer.cast.chromecast
 
+import android.net.Uri
+import androidx.annotation.VisibleForTesting
 import com.google.android.gms.cast.MediaInfo
 import com.google.android.gms.cast.MediaMetadata
 import com.google.android.gms.common.images.WebImage
@@ -30,6 +32,9 @@ internal object MediaInfoBuilder {
   ): MediaInfo {
     val uri = item.uri
     val scheme = uri.scheme?.lowercase()
+    // Guess from the source URI, not the served URL: a local file is served
+    // at an extensionless `/media/<token>` path.
+    val contentType = item.contentType ?: guessContentType(uri.toString(), item.isVideo)
 
     val url: String = when {
       scheme == "http" || scheme == "https" -> uri.toString()
@@ -44,29 +49,35 @@ internal object MediaInfoBuilder {
           ?: throw IllegalStateException(
             "No LAN address available yet — cannot serve local file to receiver"
           )
-        handle.register(file, address, item.contentType)
+        handle.register(file, address, contentType)
       }
       else -> throw IllegalArgumentException(
         "Unsupported URI scheme '$scheme' for Chromecast: $uri"
       )
     }
 
-    val metadata = MediaMetadata(MediaMetadata.MEDIA_TYPE_MUSIC_TRACK).apply {
-      item.title?.let { putString(MediaMetadata.KEY_TITLE, it) }
-      item.artist?.let {
-        putString(MediaMetadata.KEY_ARTIST, it)
-        putString(MediaMetadata.KEY_ALBUM_ARTIST, it)
+    // The receiver picks its layout from the metadata type: MOVIE renders the
+    // video full screen, MUSIC_TRACK renders the artwork with track details.
+    // Each queue item carries its own type, so the receiver switches between
+    // the two as the queue advances.
+    val metadata = if (item.isVideo) {
+      MediaMetadata(MediaMetadata.MEDIA_TYPE_MOVIE).apply {
+        item.title?.let { putString(MediaMetadata.KEY_TITLE, it) }
+        item.artist?.let { putString(MediaMetadata.KEY_SUBTITLE, it) }
       }
-      item.album?.let { putString(MediaMetadata.KEY_ALBUM_TITLE, it) }
-      val artwork = item.artwork?.toString()
-      if (!artwork.isNullOrEmpty() &&
-        (artwork.startsWith("http://") || artwork.startsWith("https://"))
-      ) {
-        addImage(WebImage(android.net.Uri.parse(artwork)))
+    } else {
+      MediaMetadata(MediaMetadata.MEDIA_TYPE_MUSIC_TRACK).apply {
+        item.title?.let { putString(MediaMetadata.KEY_TITLE, it) }
+        item.artist?.let {
+          putString(MediaMetadata.KEY_ARTIST, it)
+          putString(MediaMetadata.KEY_ALBUM_ARTIST, it)
+        }
+        item.album?.let { putString(MediaMetadata.KEY_ALBUM_TITLE, it) }
       }
     }
-
-    val contentType = item.contentType ?: guessContentType(url)
+    artworkUrl(item.artwork, handle, lanAddress)?.let {
+      metadata.addImage(WebImage(Uri.parse(it)))
+    }
 
     return MediaInfo.Builder(url)
       .setStreamType(MediaInfo.STREAM_TYPE_BUFFERED)
@@ -76,9 +87,55 @@ internal object MediaInfoBuilder {
       .build()
   }
 
-  private fun guessContentType(url: String): String {
+  /**
+   * Artwork URL the receiver can fetch: remote URLs pass through, local files
+   * are served over the LAN like media. Artwork is decorative, so anything
+   * unservable is dropped instead of failing the load.
+   */
+  private fun artworkUrl(artwork: Uri?, handle: MediaServerHandle, lanAddress: String?): String? {
+    artwork ?: return null
+    return when (artwork.scheme?.lowercase()) {
+      "http", "https" -> artwork.toString()
+      "file", null -> {
+        val file = artwork.path?.let(::File)?.takeIf { it.isFile } ?: return null
+        val address = lanAddress ?: return null
+        runCatching { handle.register(file, address, guessImageType(file.name)) }.getOrNull()
+      }
+      else -> null
+    }
+  }
+
+  private fun extensionOf(url: String): String {
     val path = url.substringBefore('?').substringBefore('#')
-    val ext = path.substringAfterLast('.', "").lowercase()
+    return path.substringAfterLast('/').substringAfterLast('.', "").lowercase()
+  }
+
+  private fun guessImageType(name: String): String? = when (extensionOf(name)) {
+    "jpg", "jpeg" -> "image/jpeg"
+    "png" -> "image/png"
+    "webp" -> "image/webp"
+    "gif" -> "image/gif"
+    else -> null
+  }
+
+  @VisibleForTesting
+  internal fun guessContentType(url: String, isVideo: Boolean): String {
+    val ext = extensionOf(url)
+    when (ext) {
+      "m3u8" -> return "application/x-mpegurl"
+      "mpd" -> return "application/dash+xml"
+    }
+    if (isVideo) {
+      return when (ext) {
+        "webm" -> "video/webm"
+        "mov" -> "video/quicktime"
+        "mkv" -> "video/x-matroska"
+        "ts" -> "video/mp2t"
+        // mp4 is the only video container every receiver decodes; use it for
+        // unknown extensions too rather than an octet-stream it would reject.
+        else -> "video/mp4"
+      }
+    }
     return when (ext) {
       "mp3" -> "audio/mpeg"
       "m4a", "mp4" -> "audio/mp4"

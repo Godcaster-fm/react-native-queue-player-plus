@@ -165,6 +165,7 @@ internal object CastTransportRouter {
       artwork = track.artworkUrl?.takeIf { it.isNotEmpty() }?.let { Uri.parse(it) },
       durationMs = track.duration?.takeIf { it > 0 }?.let { (it * 1000).toLong() },
       contentType = null,
+      isVideo = track.isVideo == true,
     )
   }
 }

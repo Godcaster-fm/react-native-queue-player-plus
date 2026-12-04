@@ -75,4 +75,20 @@ class CastMediaItemConverterTest {
     assertNull(mediaItem.mediaMetadata.title)
     assertNull(mediaItem.mediaMetadata.artworkUri)
   }
+
+  @Test
+  fun `toMediaItem reads a video item's subtitle as the artist`() {
+    val meta = MediaMetadata(MediaMetadata.MEDIA_TYPE_MOVIE).apply {
+      putString(MediaMetadata.KEY_TITLE, "Clip")
+      putString(MediaMetadata.KEY_SUBTITLE, "Studio")
+    }
+    val info = MediaInfo.Builder("http://h/v.mp4")
+      .setStreamType(MediaInfo.STREAM_TYPE_BUFFERED)
+      .setContentType("video/mp4")
+      .setMetadata(meta)
+      .build()
+    val mediaItem = converter.toMediaItem(MediaQueueItem.Builder(info).build())
+    assertEquals("Clip", mediaItem.mediaMetadata.title?.toString())
+    assertEquals("Studio", mediaItem.mediaMetadata.artist?.toString())
+  }
 }
