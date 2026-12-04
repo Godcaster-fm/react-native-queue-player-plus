@@ -574,6 +574,8 @@ final class CrossfadeEngine: PlaybackEngine {
     target.queueItemId = existing.queueItemId
     target.sourceURL = existing.sourceURL
     target.suppliedReplayGain = existing.suppliedReplayGain
+    // What an AirPlay receiver shows (title / artist / artwork).
+    target.externalMetadata = existing.externalMetadata
     // The routing stamp lives on the item instance (associated object), not the
     // reused asset, so carry it too — without it source classification reads the
     // default `false` and reports a cache-served track as `.streaming`.
@@ -756,6 +758,8 @@ final class CrossfadeEngine: PlaybackEngine {
     rebuilt.queueItemId = existing.queueItemId
     rebuilt.sourceURL = existing.sourceURL
     rebuilt.suppliedReplayGain = existing.suppliedReplayGain
+    // What an AirPlay receiver shows (title / artist / artwork).
+    rebuilt.externalMetadata = existing.externalMetadata
     // Carry the read-through routing stamp (an item-instance associated object)
     // so source classification keeps reporting `.cached` across the rebuild.
     rebuilt.isRoutedThroughReadThroughServer = existing.isRoutedThroughReadThroughServer

@@ -83,7 +83,9 @@ final class ArtworkResolver {
     loader.clearCache()
   }
 
-  private let loader: ArtworkLoader
+  /// The underlying loader. Shared so other surfaces (the AirPlay
+  /// external-playback metadata) read and warm the same cache.
+  let loader: ArtworkLoader
   /// Monotonic resolve-call counter. Captured into completion closures
   /// to drop responses for superseded requests, including same-URL
   /// re-resolves that the URL-string compare cannot distinguish.

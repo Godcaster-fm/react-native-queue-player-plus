@@ -292,7 +292,7 @@ extension TrackPlayer {
       self.fullRebuildPlayerQueue()
       return
     }
-    let newItems = AVQueueBuilder.buildPlayerItems(
+    let newItems = self.buildPlayerItems(
       tracks: newTracks, queueItemIds: newIds,
       config: self.config, server: self.routingServer)
     let ok = engine.insertItems(newItems, after: anchorItem)
@@ -596,7 +596,7 @@ extension TrackPlayer {
     let tailEnd = min(currentPosition + QueueWindowArithmetic.floor, self.tracks.count)
     let tailTracks = Array(self.tracks[tailStart ..< tailEnd])
     let tailIds = Array(self.queueItemIds[tailStart ..< tailEnd])
-    let tailItems = AVQueueBuilder.buildPlayerItems(
+    let tailItems = self.buildPlayerItems(
       tracks: tailTracks, queueItemIds: tailIds,
       config: self.config, server: self.routingServer)
 
@@ -801,7 +801,7 @@ extension TrackPlayer {
       engine.remove(item)
     }
     guard keep < wantedIds.count else { return }
-    let tail = AVQueueBuilder.buildPlayerItems(
+    let tail = self.buildPlayerItems(
       tracks: Array(wantedTracks[keep...]), queueItemIds: Array(wantedIds[keep...]),
       config: self.config, server: self.routingServer)
     guard !tail.isEmpty else { return }
@@ -829,7 +829,7 @@ extension TrackPlayer {
     // Every item installed below is built now, against the live listener, so
     // nothing left in the engine addresses one a restart replaced.
     readThroughReinstallPending = false
-    let items = AVQueueBuilder.buildPlayerItems(
+    let items = self.buildPlayerItems(
       tracks: slice, queueItemIds: sliceIds,
       config: self.config, server: self.routingServer)
     guard let startIndex = Self.seatIndex(in: items, sliceIds: sliceIds, currentId: currentId)

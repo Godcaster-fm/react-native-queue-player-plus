@@ -144,7 +144,7 @@ extension TrackPlayer {
         wraps: false
       )
       let sliceIds = positions.map { self.queueItemIds[$0] }
-      let items = AVQueueBuilder.buildPlayerItems(
+      let items = self.buildPlayerItems(
         tracks: positions.map { self.tracks[$0] },
         queueItemIds: sliceIds,
         config: self.config,
