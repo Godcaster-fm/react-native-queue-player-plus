@@ -68,7 +68,7 @@ static int recv_headers(int fd, uint8_t *buf, size_t buf_size, size_t *total) {
  * Send an encrypted frame: [2-byte LE length][encrypted data][16-byte tag].
  * Max payload per frame: 1024 bytes.
  */
-int ap2_send_encrypted(ap2_session_t *s, const uint8_t *data, size_t len) {
+static int send_encrypted(ap2_session_t *s, const uint8_t *data, size_t len) {
     size_t offset = 0;
     int frame_idx = 0;
     LOGI("send_encrypted: total=%zu bytes, write_nonce=%llu",
@@ -141,7 +141,7 @@ int ap2_send_encrypted(ap2_session_t *s, const uint8_t *data, size_t len) {
 /**
  * Receive and decrypt one frame.  Returns decrypted length, or -1 on error.
  */
-int ap2_recv_decrypt_frame(ap2_session_t *s, uint8_t *out, size_t out_cap) {
+static int recv_decrypt_frame(ap2_session_t *s, uint8_t *out, size_t out_cap) {
     /* Read 2-byte LE length. */
     uint8_t aad[2];
     if (recv_exact(s->rtsp_fd, aad, 2) != 0) {
@@ -492,7 +492,7 @@ int ap2_rtsp_request_ex(ap2_session_t *session,
         uint8_t *combined = (uint8_t *)malloc(total);
         memcpy(combined, header, hlen);
         if (body_len > 0) memcpy(combined + hlen, body, body_len);
-        int ret = ap2_send_encrypted(session, combined, total);
+        int ret = send_encrypted(session, combined, total);
         free(combined);
         if (ret != 0) return -1;
 
@@ -528,7 +528,7 @@ int ap2_rtsp_request_ex(ap2_session_t *session,
         resp_total = 0;
         int found_end = 0;
         while (!found_end && resp_total < MAX_RESPONSE_SIZE - 1024) {
-            int n = ap2_recv_decrypt_frame(session, resp_buf + resp_total,
+            int n = recv_decrypt_frame(session, resp_buf + resp_total,
                                         MAX_RESPONSE_SIZE - resp_total);
             if (n < 0) { free(resp_buf); return -1; }
             resp_total += n;
@@ -619,7 +619,7 @@ int ap2_rtsp_request_ex(ap2_session_t *session,
                 /* Read more encrypted frames. */
                 size_t got = to_copy;
                 while (got < content_length) {
-                    int n = ap2_recv_decrypt_frame(session,
+                    int n = recv_decrypt_frame(session,
                         resp->body + got, content_length - got);
                     if (n < 0) break;
                     got += n;

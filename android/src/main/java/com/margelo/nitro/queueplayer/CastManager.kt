@@ -288,7 +288,7 @@ class CastManager : HybridCastManagerSpec() {
       iconHint = CastDeviceKind.SPEAKER,
       capabilities = CastReceiverCapabilities(
         supportsRemoteVolume = receiver.capabilities.supportsRemoteVolume,
-        streamingModel = if (receiver.extras["supportsUnifiedVideo"] == "true") CastStreamingModel.PULLURL else CastStreamingModel.PUSHPCM,
+        streamingModel = CastStreamingModel.PUSHPCM,
         requiresPairing = receiver.capabilities.requiresPairing,
       ),
       protocolVersion = receiver.protocolVersion ?: "",
@@ -338,11 +338,6 @@ class CastManager : HybridCastManagerSpec() {
         CastSinkRouter.setActiveSession(session)
       }
     }
-    if (session is RoutedCastSession.RemotePlayer) {
-      mainHandler.post {
-        if (activeAirplaySession.get() === session) PlaybackStateRouter.setActive(session)
-      }
-    }
     currentRoute = airplayReceiverToRoute(receiverId)
     val r = currentRoute
     mainHandler.post {
@@ -361,7 +356,6 @@ class CastManager : HybridCastManagerSpec() {
     if (session is RoutedCastSession.PcmStream) {
       CastSinkRouter.clearActiveSession()
     }
-    if (session is RoutedCastSession.RemotePlayer) PlaybackStateRouter.clearActive(session)
     try {
       session.close()
     } catch (t: Throwable) {
@@ -377,7 +371,6 @@ class CastManager : HybridCastManagerSpec() {
     if (session is RoutedCastSession.PcmStream) {
       CastSinkRouter.clearActiveSession()
     }
-    if (session is RoutedCastSession.RemotePlayer) PlaybackStateRouter.clearActive(session)
     currentRoute = localFallbackRoute()
     val r = currentRoute
     val event = CastSessionDiedEvent(

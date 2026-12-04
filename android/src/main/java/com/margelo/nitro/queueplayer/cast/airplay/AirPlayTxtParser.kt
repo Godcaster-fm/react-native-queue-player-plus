@@ -59,7 +59,6 @@ internal object AirPlayTxtParser {
         val supportsAirPlay2: Boolean,
         val serverVersion: String?,
         val modelString: String?,
-        val supportsUnifiedVideo: Boolean = false,
     )
 
     /**
@@ -92,7 +91,6 @@ internal object AirPlayTxtParser {
             supportsAirPlay2 = supportsAirPlay2,
             serverVersion = vs,
             modelString = am ?: model,
-            supportsUnifiedVideo = featureBitSet(featureBits, 49) && featureBitSet(featureBits, 38),
         )
     }
 

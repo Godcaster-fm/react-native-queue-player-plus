@@ -16,10 +16,6 @@
 extern "C" {
 #endif
 
-/* Framing shared by the control and receiver-originated event channels. */
-int ap2_send_encrypted(ap2_session_t *s, const uint8_t *data, size_t len);
-int ap2_recv_decrypt_frame(ap2_session_t *s, uint8_t *out, size_t capacity);
-
 /* Response from an RTSP request. */
 typedef struct {
     int status;             /* HTTP-style status code (200, 401, etc.) */

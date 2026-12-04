@@ -125,7 +125,6 @@ typedef struct ap2_session {
     int cseq;
 
     /* ---- Flags ---- */
-    struct ap2_video_events *video_events; /* Owned by the video session. */
     int pairing_required;
     int transient_ok;
     int has_auth_key;
