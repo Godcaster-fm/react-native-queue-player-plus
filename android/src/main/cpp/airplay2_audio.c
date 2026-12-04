@@ -50,7 +50,8 @@
 #define RTCP_SYNC_PTP_PT   0xD7  /* Payload type 215: PTP Time Announce */
 #define RTCP_SYNC_NTP_LEN  20
 #define RTCP_SYNC_NTP_PT   0xD4  /* Payload type 212: NTP Time Announce */
-#define RTCP_SYNC_LATENCY  11025 /* 250ms at 44100 Hz */
+#define RTCP_SYNC_LATENCY  11025 /* PTP start offset: 250ms at 44100 Hz */
+#define RTCP_AUDIO_LATENCY 88200 /* Sender buffer: 2s at 44100 Hz */
 
 /* NTP epoch delta: seconds between 1900-01-01 and 1970-01-01. */
 #define NTP_EPOCH_DELTA 2208988800UL
@@ -188,7 +189,7 @@ static int send_sync_ptp(ap2_session_t *s, int is_first) {
     pkt[2] = 0x00;
     pkt[3] = 0x06;
 
-    uint32_t cur_pos_be = htonl(s->rtp_timestamp - 88200);
+    uint32_t cur_pos_be = htonl(s->rtp_timestamp - RTCP_AUDIO_LATENCY);
     memcpy(pkt + 4, &cur_pos_be, 4);
 
     struct timespec wall;
@@ -233,10 +234,10 @@ static int send_sync_ptp(ap2_session_t *s, int is_first) {
  *   [0]     0x90 (first) or 0x80 (regular) — V=2, marker bit
  *   [1]     0xD4 — PT 212 (NTP Time Announce)
  *   [2-3]   0x0007
- *   [4-7]   RTP timestamp position (big-endian)
+ *   [4-7]   RTP timestamp minus sender latency (big-endian)
  *   [8-11]  NTP seconds (big-endian)
  *   [12-15] NTP fractional seconds (big-endian)
- *   [16-19] RTP start time (big-endian)
+ *   [16-19] RTP timestamp of the next audio packet (big-endian)
  */
 static int send_sync_ntp(ap2_session_t *s, int is_first) {
     uint8_t pkt[RTCP_SYNC_NTP_LEN];
@@ -247,8 +248,10 @@ static int send_sync_ntp(ap2_session_t *s, int is_first) {
     pkt[2] = 0x00;
     pkt[3] = 0x07;
 
-    /* Current RTP position. */
-    uint32_t cur_pos_be = htonl(s->rtp_timestamp);
+    /* Map the receiver playback head to now, leaving two seconds for
+     * the audio currently being sent to arrive and buffer. Mapping the next
+     * packet to now makes it late as soon as it crosses the network. */
+    uint32_t cur_pos_be = htonl(s->rtp_timestamp - RTCP_AUDIO_LATENCY);
     memcpy(pkt + 4, &cur_pos_be, 4);
 
     /* NTP timestamp: CLOCK_MONOTONIC + epoch delta. */
@@ -259,8 +262,10 @@ static int send_sync_ntp(ap2_session_t *s, int is_first) {
     memcpy(pkt + 8, &ntp_sec, 4);
     memcpy(pkt + 12, &ntp_frac, 4);
 
-    /* RTP start time — must match the value communicated in SETUP. */
-    uint32_t rtptime_be = htonl(s->rtp_timestamp - RTCP_SYNC_LATENCY);
+    /* NTP uses the actual audio RTP timestamp. The 11025-frame offset
+     * belongs only to PTP sync packets; applying it here advertises a
+     * different stream start than the first audio packet. */
+    uint32_t rtptime_be = htonl(s->rtp_timestamp);
     memcpy(pkt + 16, &rtptime_be, 4);
 
     struct sockaddr_in ctl_addr;
