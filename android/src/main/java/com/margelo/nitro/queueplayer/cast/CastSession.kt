@@ -12,10 +12,10 @@ import kotlinx.coroutines.flow.StateFlow
  *
  * - [PcmStream] — sender keeps decoding via ExoPlayer; session exposes
  *   an [AudioSink] that ExoPlayer pushes its decoded PCM into. AirPlay
- *   1 and AirPlay 2 both fit here.
+ *   audio sessions fit here.
  * - [RemotePlayer] — receiver decodes; ExoPlayer goes idle and the
  *   session forwards transport commands to the remote device.
- *   Chromecast + future DLNA/Sonos fit here.
+ *   Chromecast and compatible AirPlay video receivers fit here.
  */
 sealed class CastSession {
 

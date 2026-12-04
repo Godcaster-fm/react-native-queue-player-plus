@@ -93,6 +93,32 @@ class TrackPlayerReadersTest {
     player.videoOutputListeners.remove(id)
   }
 
+  @Test
+  fun `active receiver detaches local video surface`() {
+    val track = TrackItem(
+      id = null, url = "https://example.com/video.mp4",
+      title = null, artist = null, album = null, duration = null, artworkUrl = null,
+      extras = null, replayGainTrackGain = null, replayGainTrackPeak = null,
+      replayGainAlbumGain = null, replayGainAlbumPeak = null, isVideo = true)
+    val outputs = mutableListOf<androidx.media3.exoplayer.ExoPlayer?>()
+    val listener = player.videoOutputListeners.add { outputs.add(it) }
+    val remote = com.margelo.nitro.queueplayer.cast.FakeRemotePlayer()
+    try {
+      player.setQueueInternal(listOf(track))
+      assertEquals(player.player, outputs.last())
+      com.margelo.nitro.queueplayer.cast.PlaybackStateRouter.setActive(remote)
+      player.refreshVideoOutput()
+      assertEquals(null, outputs.last())
+      player.currentTrackIndex = 0
+      assertEquals(null, outputs.last())
+    } finally {
+      com.margelo.nitro.queueplayer.cast.PlaybackStateRouter.clearActive(remote)
+      player.refreshVideoOutput()
+      player.videoOutputListeners.remove(listener)
+    }
+    assertEquals(player.player, outputs.last())
+  }
+
   // --- Remote controls
 
   @Test

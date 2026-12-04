@@ -17,6 +17,7 @@ extern "C" {
 #include "airplay2_pair.h"
 #include "airplay2_control.h"
 #include "airplay2_audio.h"
+#include "airplay2_video.h"
 #include "airplay2_filelog.h"
 }
 
@@ -157,6 +158,67 @@ static jboolean nativeAp2Connect(JNIEnv *, jclass, jlong handle) {
     return JNI_TRUE;
 }
 
+static jboolean nativeAp2ConnectVideo(JNIEnv *, jclass, jlong handle) {
+    auto *s = toSession(handle);
+    if (!s || ap2_connect(s) != 0) return JNI_FALSE;
+    return ap2_setup_session(s) == 0 && ap2_record(s) == 0 &&
+           ap2_video_events_init(s) == 0 ? JNI_TRUE : JNI_FALSE;
+}
+
+static void videoError(JNIEnv *env, const char *message) {
+    jclass error = env->FindClass("java/io/IOException");
+    if (error) env->ThrowNew(error, message);
+}
+
+static jbyteArray videoBytes(JNIEnv *env, const uint8_t *data, size_t length) {
+    jbyteArray result = env->NewByteArray((jsize)length);
+    if (result && length) env->SetByteArrayRegion(result, 0, (jsize)length,
+                                                 (const jbyte *)data);
+    return result;
+}
+
+static jbyteArray nativeAp2VideoRequest(JNIEnv *env, jclass, jlong handle,
+                                        jint operation, jlong streamId, jbyteArray body) {
+    auto *s = toSession(handle);
+    if (!s || !s->video_events) { videoError(env, "AirPlay video session closed"); return nullptr; }
+    const char *method = operation == 0 ? "SETUP" : "POST";
+    const char *path = operation == 0 ? s->session_url : operation == 1 ? "/command" : "/feedback";
+    char headers[160];
+    snprintf(headers, sizeof(headers),
+        "X-Apple-StreamID: %lld\r\nUser-Agent: AirPlay/870.14.1\r\nX-Apple-ProtocolVersion: 1\r\n",
+        (long long)streamId);
+    jbyte *data = body ? env->GetByteArrayElements(body, nullptr) : nullptr;
+    if (body && !data) return nullptr;
+    size_t length = body ? (size_t)env->GetArrayLength(body) : 0;
+    ap2_rtsp_response_t response;
+    int ret = ap2_rtsp_request_ex(s, method, path,
+        length ? "application/x-apple-binary-plist" : nullptr,
+        (const uint8_t *)data, length, headers, &response);
+    if (data) env->ReleaseByteArrayElements(body, data, JNI_ABORT);
+    jbyteArray result = nullptr;
+    if (ret || response.status != 200) {
+        char message[128];
+        snprintf(message, sizeof(message), "AirPlay video %s failed (status %d)", path, response.status);
+        videoError(env, message);
+    } else {
+        result = videoBytes(env, response.body, response.body_len);
+    }
+    ap2_rtsp_response_free(&response);
+    return result;
+}
+
+static jbyteArray nativeAp2VideoEvent(JNIEnv *env, jclass, jlong handle) {
+    auto *s = toSession(handle);
+    uint8_t *body = nullptr;
+    size_t length = 0;
+    int result = s ? ap2_video_event(s, &body, &length) : -1;
+    if (result < 0) { videoError(env, "AirPlay video event channel disconnected"); return nullptr; }
+    if (!result) return nullptr;
+    jbyteArray bytes = videoBytes(env, body, length);
+    free(body);
+    return bytes;
+}
+
 static void nativeAp2Disconnect(JNIEnv *, jclass, jlong handle) {
     auto *s = toSession(handle);
     if (!s) return;
@@ -175,7 +237,7 @@ static void nativeAp2Disconnect(JNIEnv *, jclass, jlong handle) {
     }
 
     /* Stop audio drain thread. */
-    ap2_audio_stop(s);
+    if (!s->video_events) ap2_audio_stop(s);
 
     /* Send TEARDOWN (best-effort) only when the session is still alive. */
     if (!s->session_dead && s->rtsp_fd >= 0 && s->state >= AP2_STATE_SETUP_SESSION) {
@@ -446,6 +508,9 @@ static const JNINativeMethod sMethods[] = {
     {"nativeAp2SetDeviceName",
         "(JLjava/lang/String;)V",
         reinterpret_cast<void *>(nativeAp2SetDeviceName)},
+    {"nativeAp2ConnectVideo", "(J)Z", reinterpret_cast<void *>(nativeAp2ConnectVideo)},
+    {"nativeAp2VideoRequest", "(JIJ[B)[B", reinterpret_cast<void *>(nativeAp2VideoRequest)},
+    {"nativeAp2VideoEvent", "(J)[B", reinterpret_cast<void *>(nativeAp2VideoEvent)},
     {"nativeAp2Connect",
         "(J)Z",
         reinterpret_cast<void *>(nativeAp2Connect)},

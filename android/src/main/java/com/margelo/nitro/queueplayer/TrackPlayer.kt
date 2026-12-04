@@ -342,7 +342,9 @@ class TrackPlayer : HybridTrackPlayerSpec(), PlaybackEngineDelegate {
 
   internal fun refreshVideoOutput() {
     if (videoOutputListeners.isEmpty) return
-    val output = if (configured && tracks.getOrNull(currentTrackIndex)?.isVideo == true) {
+    val remoteVideo = com.margelo.nitro.queueplayer.cast.PlaybackStateRouter.activeRemote() != null ||
+      com.margelo.nitro.queueplayer.cast.CastSinkRouter.isRemoteActive()
+    val output = if (configured && !remoteVideo && tracks.getOrNull(currentTrackIndex)?.isVideo == true) {
       val engine = serviceBinder?.engine
       (engine as? CrossfadeEngine)?.videoPlayer ?: engine?.mediaSessionPlayer
     } else null
@@ -1597,10 +1599,9 @@ class TrackPlayer : HybridTrackPlayerSpec(), PlaybackEngineDelegate {
       trackIndex = snapshot.index,
       positionMs = snapshot.positionMs,
     )
-    // A failed receiver load (e.g. unreachable LAN address, receiver
-    // rejects the item) must never crash the app — fall back to local
-    // playback, restoring the play-state captured above so the user isn't
-    // left silent after the local engine was paused for the handoff.
+    // A failed receiver load must leave the sender paused, even if the
+    // backend disconnects before throwing. The user chose remote playback
+    // and can explicitly resume locally after the session ends.
     try {
       com.margelo.nitro.queueplayer.cast.CastTransportRouter.routeSetQueue(
         tracks = snapshot.tracks,
@@ -1609,8 +1610,7 @@ class TrackPlayer : HybridTrackPlayerSpec(), PlaybackEngineDelegate {
         playWhenReady = snapshot.playing,
       )
     } catch (t: Throwable) {
-      Log.w(PLAYER_LOG_TAG, "Cast handoff failed; staying on local playback", t)
-      if (snapshot.playing) onMain { serviceBinder?.engine?.play() }
+      Log.w(PLAYER_LOG_TAG, "Cast handoff failed", t)
     }
   }
 

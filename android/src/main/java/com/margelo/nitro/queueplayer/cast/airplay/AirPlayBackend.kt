@@ -228,7 +228,8 @@ internal class AirPlayBackend(private val context: Context) : CastBackend {
             ?: throw IllegalStateException(
                 "Receiver $receiverId has no host address in extras"
             )
-        val port = receiver.extras["port"]?.toIntOrNull() ?: DEFAULT_RTSP_PORT
+        val port = (if (receiver.extras["supportsUnifiedVideo"] == "true") receiver.extras["airplayPort"] else null)
+            ?.toIntOrNull() ?: receiver.extras["port"]?.toIntOrNull() ?: DEFAULT_RTSP_PORT
 
         Log.i(TAG, "Routing ${receiver.name}: protocolVersion=${receiver.protocolVersion}")
         if (receiver.protocolVersion == "2") {
@@ -355,10 +356,10 @@ internal class AirPlayBackend(private val context: Context) : CastBackend {
             }
         }
 
-        val connected = AirPlay2JNI.nativeAp2Connect(handle)
+        val connected = connectNative(receiver, handle)
         if (connected) {
             Log.i(TAG, "Connected AP2 to ${receiver.name} ($host:$port)")
-            return AirPlay2Session(context, handle, host, port)
+            return createAp2Session(receiver, handle, host, port)
         }
 
         // Connection failed — check if pairing is required
@@ -504,7 +505,7 @@ internal class AirPlayBackend(private val context: Context) : CastBackend {
         }
 
         Log.i(TAG, "Reconnecting AP2 to ${receiver.name} with stored auth key")
-        val connected = AirPlay2JNI.nativeAp2Connect(newHandle)
+        val connected = connectNative(receiver, newHandle)
         if (!connected) {
             AirPlay2JNI.nativeAp2Destroy(newHandle)
             throw RuntimeException(
@@ -513,8 +514,16 @@ internal class AirPlayBackend(private val context: Context) : CastBackend {
         }
 
         Log.i(TAG, "Connected AP2 to ${receiver.name} via pair-verify")
-        return PairedSession(AirPlay2Session(context, newHandle, host, port), pending.receiverId)
+        return PairedSession(createAp2Session(receiver, newHandle, host, port), pending.receiverId)
     }
+
+    private fun connectNative(receiver: Receiver, handle: Long): Boolean =
+        if (receiver.extras["supportsUnifiedVideo"] == "true") AirPlay2JNI.nativeAp2ConnectVideo(handle)
+        else AirPlay2JNI.nativeAp2Connect(handle)
+
+    private fun createAp2Session(receiver: Receiver, handle: Long, host: String, port: Int): CastSession =
+        if (receiver.extras["supportsUnifiedVideo"] == "true") AirPlayVideoSession(context, handle)
+        else AirPlay2Session(context, handle, host, port)
 
     /** Destroy any stale pending pairing handle. */
     private fun destroyPendingPair() {

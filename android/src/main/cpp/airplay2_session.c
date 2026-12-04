@@ -3,6 +3,7 @@
  */
 
 #include "airplay2_session.h"
+#include "airplay2_video.h"
 #include "airplay2_filelog.h"
 
 /* File-logging globals — single definition, declared extern in airplay2_filelog.h. */
@@ -128,6 +129,8 @@ static void close_fd(int *fd) {
 void ap2_session_destroy(ap2_session_t **pp) {
     if (!pp || !*pp) return;
     ap2_session_t *s = *pp;
+
+    ap2_video_events_free(s);
 
     /* Stop drain thread if running. */
     if (s->drain_running > 0) {

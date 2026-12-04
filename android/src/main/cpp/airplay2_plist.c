@@ -711,8 +711,6 @@ int ap2_plist_build_setup_session_ntp(const char *device_id,
 
     /* NTP mode: just deviceID, sessionUUID, timingPort, timingProtocol.
      * No timingPeerInfo or timingPeerList needed (per OwnTone). */
-    int nkeys = has_name ? 4 : 3;
-
     uint64_t k0 = pb_string(&pb, "deviceID");
     uint64_t k1 = has_name ? pb_string(&pb, "name") : 0;
     uint64_t k2 = pb_string(&pb, "sessionUUID");
@@ -732,8 +730,6 @@ int ap2_plist_build_setup_session_ntp(const char *device_id,
     uint64_t v5 = pb_bool(&pb, 0);
     uint64_t v6 = pb_string(&pb, session_uuid);
 
-    nkeys += 2;  /* groupContainsGroupLeader + groupUUID */
-
     uint64_t keys[7], vals[7];
     int idx = 0;
     keys[idx] = k0; vals[idx] = v0; idx++;
@@ -744,7 +740,7 @@ int ap2_plist_build_setup_session_ntp(const char *device_id,
     keys[idx] = k3; vals[idx] = v3; idx++;
     keys[idx] = k4; vals[idx] = v4; idx++;
 
-    uint64_t root = pb_dict(&pb, keys, vals, nkeys);
+    uint64_t root = pb_dict(&pb, keys, vals, idx);
     return pb_finish(&pb, root, out_buf, out_len);
 }
 

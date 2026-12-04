@@ -86,6 +86,9 @@ object AirPlay2JNI {
     @JvmStatic external fun nativeAp2SetAuthKey(handle: Long, authKey: String)
     @JvmStatic external fun nativeAp2SetDeviceName(handle: Long, name: String)
     @JvmStatic external fun nativeAp2Connect(handle: Long): Boolean
+    @JvmStatic external fun nativeAp2ConnectVideo(handle: Long): Boolean
+    @JvmStatic external fun nativeAp2VideoRequest(handle: Long, operation: Int, streamId: Long, body: ByteArray?): ByteArray
+    @JvmStatic external fun nativeAp2VideoEvent(handle: Long): ByteArray?
     @JvmStatic external fun nativeAp2Disconnect(handle: Long)
     @JvmStatic external fun nativeAp2Destroy(handle: Long)
 

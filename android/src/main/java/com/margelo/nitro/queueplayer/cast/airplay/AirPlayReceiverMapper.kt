@@ -22,7 +22,7 @@ internal object AirPlayReceiverMapper {
     iconHint = iconHintFor(receiver.iconHint, receiver.name),
     capabilities = CastReceiverCapabilities(
       supportsRemoteVolume = receiver.capabilities.supportsRemoteVolume,
-      streamingModel = CastStreamingModel.PUSHPCM,
+      streamingModel = if (receiver.extras["supportsUnifiedVideo"] == "true") CastStreamingModel.PULLURL else CastStreamingModel.PUSHPCM,
       requiresPairing = receiver.capabilities.requiresPairing,
     ),
     protocolVersion = receiver.protocolVersion ?: "",

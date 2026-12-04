@@ -337,11 +337,11 @@ internal class AirPlayDiscovery(private val context: Context) {
             name = displayName,
             iconHint = deviceClass,
             capabilities = ReceiverCapabilities(
-                supportsRemoteVolume = true, // libraop / cliap2 both support volume
-                streamingModel = StreamingModel.PUSH_PCM,
+                supportsRemoteVolume = !parsed.supportsUnifiedVideo,
+                streamingModel = if (parsed.supportsUnifiedVideo) StreamingModel.PULL_URL else StreamingModel.PUSH_PCM,
                 requiresPairing = parsed.requiresPairing,
             ),
-            protocolVersion = if (parsed.supportsAirPlay2 ||
+            protocolVersion = if (parsed.supportsAirPlay2 || parsed.supportsUnifiedVideo ||
                 svcInfo.serviceType.contains("airplay", ignoreCase = true)) "2" else "1",
             extras = buildExtras(svcInfo, parsed),
         )
@@ -425,6 +425,8 @@ internal class AirPlayDiscovery(private val context: Context) {
         for ((k, v) in incoming.extras) {
             if (mergedExtras[k] == null || mergedExtras[k] == "unknown") {
                 mergedExtras[k] = v
+            } else if (k == "supportsUnifiedVideo" && v == "true") {
+                mergedExtras[k] = v
             } else if (k == "raopServiceSeen" || k == "airplayServiceSeen") {
                 mergedExtras[k] = v
             }
@@ -437,6 +439,10 @@ internal class AirPlayDiscovery(private val context: Context) {
             name = name,
             iconHint = iconHint,
             protocolVersion = version,
+            capabilities = existing.capabilities.copy(
+                supportsRemoteVolume = mergedExtras["supportsUnifiedVideo"] != "true",
+                streamingModel = if (mergedExtras["supportsUnifiedVideo"] == "true") StreamingModel.PULL_URL else StreamingModel.PUSH_PCM,
+            ),
             extras = mergedExtras,
         )
     }
@@ -451,8 +457,10 @@ internal class AirPlayDiscovery(private val context: Context) {
         val extras = LinkedHashMap<String, String>()
         extras["deviceClass"] = parsed.deviceClass
         extras["supportsAirPlay2"] = parsed.supportsAirPlay2.toString()
+        extras["supportsUnifiedVideo"] = parsed.supportsUnifiedVideo.toString()
         if (svcInfo.serviceType.contains("airplay", ignoreCase = true)) {
             extras["airplayServiceSeen"] = "true"
+            extras["airplayPort"] = svcInfo.port.toString()
         }
         if (svcInfo.serviceType.contains("raop", ignoreCase = true)) {
             extras["raopServiceSeen"] = "true"
