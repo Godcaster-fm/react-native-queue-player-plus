@@ -143,6 +143,11 @@ public enum AVQueueBuilder {
     // reads a container, a codec or a track identity out of a URL reads this.
     item?.sourceURL = track.url
     item?.suppliedReplayGain = SuppliedReplayGain.from(track: track)
+    // The AirPlay receiver reads its title / artist / album from the item when
+    // it plays the URL itself. Artwork follows once it resolves.
+    if config.allowsExternalPlayback == true, let item {
+      ExternalPlaybackMetadata.applyText(track, to: item)
+    }
     return item
   }
 

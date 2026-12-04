@@ -12,7 +12,9 @@ extension TrackPlayer {
     let oldArtwork = tracks[index].artworkUrl
     guard let updated = queueState.updateMetadata(at: index, metadata: metadata) else { return }
     // AVPlayerItems carry media, not our display metadata. Keep those exact
-    // items installed, including both legs of an in-flight crossfade.
+    // items installed, including both legs of an in-flight crossfade — only
+    // their external-playback metadata (what an AirPlay receiver shows) moves.
+    refreshExternalPlaybackText(updated, for: queueItemIds[index])
     if index == currentTrackIndex {
       let artworkChanged = oldArtwork != updated.artworkUrl
       nowPlayingInfo.refreshMetadata(nowPlayingSnapshot(), artworkChanged: artworkChanged)
@@ -20,6 +22,7 @@ extension TrackPlayer {
         let itemId = queueItemIds[index]
         artworkResolver.resolve(url: updated.artworkUrl) { [weak self] image in
           self?.nowPlayingInfo.applyArtwork(image, for: itemId)
+          self?.applyExternalPlaybackArtwork(image, for: itemId)
         }
       }
       if PlaybackStateRouter.shared.activeRemote() != nil {

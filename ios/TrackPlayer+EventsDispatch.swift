@@ -283,6 +283,7 @@ extension TrackPlayer {
       DiagnosticLog.player.log("trackChange index=\(idx) reason=\(reason.stringValue) hasArtworkUrl=\(track?.artworkUrl != nil)")
       self.artworkResolver.resolve(url: track?.artworkUrl) { [weak self] image in
         self?.nowPlayingInfo.applyArtwork(image, for: currentItemId)
+        self?.applyExternalPlaybackArtwork(image, for: currentItemId)
       }
     }
   }
