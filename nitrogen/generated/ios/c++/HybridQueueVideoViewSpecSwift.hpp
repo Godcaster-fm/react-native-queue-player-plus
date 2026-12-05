@@ -75,7 +75,7 @@ namespace margelo::nitro::queueplayer {
 
   public:
     // Methods
-
+    
 
   private:
     QueuePlayer::HybridQueueVideoViewSpec_cxx _swiftPart;

@@ -52,7 +52,7 @@ namespace margelo::nitro::queueplayer {
 
     public:
       // Methods
-
+      
 
     protected:
       // Hybrid Setup

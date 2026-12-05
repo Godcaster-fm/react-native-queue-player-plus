@@ -339,6 +339,14 @@ class TrackPlayer: HybridTrackPlayerSpec {
   /// not-full buffer only reads as `stalled` while playback is both started and
   /// intended; a paused load reads as `buffering`.
   internal var wantsToPlay = false
+  /// Queue item id of a live track paused or stopped after it started. The
+  /// next `play()` on that same item rebuilds it so playback resumes at the
+  /// live edge rather than from the stale buffer.
+  internal var livePausedQueueItemId: String?
+  /// Whether the current track is a live stream (`TrackItem.isLive`).
+  internal var isCurrentTrackLive: Bool {
+    tracks[safe: currentTrackIndex]?.isLive == true
+  }
 
   /// Whether the consumer opted into Siri vocabulary donation. Taken from the
   /// first `configure()` and fixed for the life of the process.

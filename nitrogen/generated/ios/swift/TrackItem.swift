@@ -18,7 +18,7 @@ public extension TrackItem {
   /**
    * Create a new instance of `TrackItem`.
    */
-  init(id: String?, url: String, title: String?, artist: String?, album: String?, duration: Double?, artworkUrl: String?, extras: Dictionary<String, String>?, replayGainTrackGain: Double?, replayGainTrackPeak: Double?, replayGainAlbumGain: Double?, replayGainAlbumPeak: Double?, isVideo: Bool?) {
+  init(id: String?, url: String, title: String?, artist: String?, album: String?, duration: Double?, artworkUrl: String?, extras: Dictionary<String, String>?, replayGainTrackGain: Double?, replayGainTrackPeak: Double?, replayGainAlbumGain: Double?, replayGainAlbumPeak: Double?, isVideo: Bool?, isLive: Bool?) {
     self.init({ () -> bridge.std__optional_std__string_ in
       if let __unwrappedValue = id {
         return bridge.create_std__optional_std__string_(std.string(__unwrappedValue))
@@ -97,6 +97,12 @@ public extension TrackItem {
       } else {
         return .init()
       }
+    }(), { () -> bridge.std__optional_bool_ in
+      if let __unwrappedValue = isLive {
+        return bridge.create_std__optional_bool_(__unwrappedValue)
+      } else {
+        return .init()
+      }
     }())
   }
 
@@ -111,12 +117,12 @@ public extension TrackItem {
       }
     }()
   }
-
+  
   @inline(__always)
   var url: String {
     return String(self.__url)
   }
-
+  
   @inline(__always)
   var title: String? {
     return { () -> String? in
@@ -128,7 +134,7 @@ public extension TrackItem {
       }
     }()
   }
-
+  
   @inline(__always)
   var artist: String? {
     return { () -> String? in
@@ -140,7 +146,7 @@ public extension TrackItem {
       }
     }()
   }
-
+  
   @inline(__always)
   var album: String? {
     return { () -> String? in
@@ -152,7 +158,7 @@ public extension TrackItem {
       }
     }()
   }
-
+  
   @inline(__always)
   var duration: Double? {
     return { () -> Double? in
@@ -164,7 +170,7 @@ public extension TrackItem {
       }
     }()
   }
-
+  
   @inline(__always)
   var artworkUrl: String? {
     return { () -> String? in
@@ -176,7 +182,7 @@ public extension TrackItem {
       }
     }()
   }
-
+  
   @inline(__always)
   var extras: Dictionary<String, String>? {
     return { () -> Dictionary<String, String>? in
@@ -196,7 +202,7 @@ public extension TrackItem {
       }
     }()
   }
-
+  
   @inline(__always)
   var replayGainTrackGain: Double? {
     return { () -> Double? in
@@ -208,7 +214,7 @@ public extension TrackItem {
       }
     }()
   }
-
+  
   @inline(__always)
   var replayGainTrackPeak: Double? {
     return { () -> Double? in
@@ -220,7 +226,7 @@ public extension TrackItem {
       }
     }()
   }
-
+  
   @inline(__always)
   var replayGainAlbumGain: Double? {
     return { () -> Double? in
@@ -232,7 +238,7 @@ public extension TrackItem {
       }
     }()
   }
-
+  
   @inline(__always)
   var replayGainAlbumPeak: Double? {
     return { () -> Double? in
@@ -244,12 +250,24 @@ public extension TrackItem {
       }
     }()
   }
-
+  
   @inline(__always)
   var isVideo: Bool? {
     return { () -> Bool? in
       if bridge.has_value_std__optional_bool_(self.__isVideo) {
         let __unwrapped = bridge.get_std__optional_bool_(self.__isVideo)
+        return __unwrapped
+      } else {
+        return nil
+      }
+    }()
+  }
+  
+  @inline(__always)
+  var isLive: Bool? {
+    return { () -> Bool? in
+      if bridge.has_value_std__optional_bool_(self.__isLive) {
+        let __unwrapped = bridge.get_std__optional_bool_(self.__isLive)
         return __unwrapped
       } else {
         return nil

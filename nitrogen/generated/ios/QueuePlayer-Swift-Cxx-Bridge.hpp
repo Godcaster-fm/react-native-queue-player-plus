@@ -698,7 +698,7 @@ namespace margelo::nitro::queueplayer::bridge::swift {
   inline Result_std__vector_EqualizerPreset__ create_Result_std__vector_EqualizerPreset__(const std::exception_ptr& error) noexcept {
     return Result<std::vector<EqualizerPreset>>::withError(error);
   }
-
+  
   // pragma MARK: std::shared_ptr<HybridTrackPlayerSpec>
   /**
    * Specialized version of `std::shared_ptr<HybridTrackPlayerSpec>`.
@@ -706,11 +706,11 @@ namespace margelo::nitro::queueplayer::bridge::swift {
   using std__shared_ptr_HybridTrackPlayerSpec_ = std::shared_ptr<HybridTrackPlayerSpec>;
   std::shared_ptr<HybridTrackPlayerSpec> create_std__shared_ptr_HybridTrackPlayerSpec_(void* NON_NULL swiftUnsafePointer) noexcept;
   void* NON_NULL get_std__shared_ptr_HybridTrackPlayerSpec_(std__shared_ptr_HybridTrackPlayerSpec_ cppType);
-
+  
   // pragma MARK: std::weak_ptr<HybridTrackPlayerSpec>
   using std__weak_ptr_HybridTrackPlayerSpec_ = std::weak_ptr<HybridTrackPlayerSpec>;
   inline std__weak_ptr_HybridTrackPlayerSpec_ weakify_std__shared_ptr_HybridTrackPlayerSpec_(const std::shared_ptr<HybridTrackPlayerSpec>& strong) noexcept { return strong; }
-
+  
   // pragma MARK: std::optional<std::shared_ptr<HybridTrackPlayerSpec>>
   /**
    * Specialized version of `std::optional<std::shared_ptr<HybridTrackPlayerSpec>>`.
@@ -725,7 +725,7 @@ namespace margelo::nitro::queueplayer::bridge::swift {
   inline std::shared_ptr<HybridTrackPlayerSpec> get_std__optional_std__shared_ptr_HybridTrackPlayerSpec__(const std::optional<std::shared_ptr<HybridTrackPlayerSpec>>& optional) noexcept {
     return optional.value();
   }
-
+  
   // pragma MARK: std::shared_ptr<HybridQueueVideoViewSpec>
   /**
    * Specialized version of `std::shared_ptr<HybridQueueVideoViewSpec>`.
@@ -733,7 +733,7 @@ namespace margelo::nitro::queueplayer::bridge::swift {
   using std__shared_ptr_HybridQueueVideoViewSpec_ = std::shared_ptr<HybridQueueVideoViewSpec>;
   std::shared_ptr<HybridQueueVideoViewSpec> create_std__shared_ptr_HybridQueueVideoViewSpec_(void* NON_NULL swiftUnsafePointer) noexcept;
   void* NON_NULL get_std__shared_ptr_HybridQueueVideoViewSpec_(std__shared_ptr_HybridQueueVideoViewSpec_ cppType);
-
+  
   // pragma MARK: std::weak_ptr<HybridQueueVideoViewSpec>
   using std__weak_ptr_HybridQueueVideoViewSpec_ = std::weak_ptr<HybridQueueVideoViewSpec>;
   inline std__weak_ptr_HybridQueueVideoViewSpec_ weakify_std__shared_ptr_HybridQueueVideoViewSpec_(const std::shared_ptr<HybridQueueVideoViewSpec>& strong) noexcept { return strong; }

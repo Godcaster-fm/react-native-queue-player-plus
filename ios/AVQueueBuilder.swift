@@ -118,7 +118,9 @@ public enum AVQueueBuilder {
     // HLS is excluded: proxying a playlist would re-base its relative segment
     // paths against the local URL. No server means no routing, which is what a
     // consumer running without the lookahead cache gets.
-    let routed: URL? = Self.isRoutable(track.url) ? server.flatMap { srv in
+    //
+    // Live tracks are never routed: the cache must not serve or hold them.
+    let routed: URL? = (track.isLive != true && Self.isRoutable(track.url)) ? server.flatMap { srv in
       URL(string: track.url).flatMap { srv.localURL(for: $0, sourceURL: track.url) }
     } : nil
 

@@ -52,6 +52,24 @@ final class LookaheadCachePrefetcherTests: XCTestCase {
     XCTAssertEqual(targets.map { $0.id }, ["t3", "t4", "t5"])
   }
 
+  func testLiveTracksAreNeverPrefetched() {
+    let p = newPrefetcher()
+    let q = (0..<5).map { i -> TrackItem in
+      let t = httpTrack("t\(i)")
+      return (i == 0 || i == 2) ? liveTrack(t) : t
+    }
+    XCTAssertEqual(p.computeTargets(tracks: q, currentIndex: 0, lookaheadCount: 3).map { $0.id }, ["t1", "t3"])
+    XCTAssertNil(p.lookbackTarget(tracks: q, currentIndex: 3))
+  }
+
+  private func liveTrack(_ t: TrackItem) -> TrackItem {
+    TrackItem(
+      id: t.id, url: t.url, title: nil, artist: nil, album: nil,
+      duration: nil, artworkUrl: nil, extras: nil,
+      replayGainTrackGain: nil, replayGainTrackPeak: nil,
+      replayGainAlbumGain: nil, replayGainAlbumPeak: nil, isVideo: false, isLive: true)
+  }
+
   func testComputeTargetsClampsWindowToEndOfQueue() {
     let p = newPrefetcher()
     let q = (0..<5).map { httpTrack("t\($0)") }
@@ -490,7 +508,7 @@ final class LookaheadCachePrefetcherTests: XCTestCase {
       id: id, url: url, title: nil, artist: nil, album: nil,
       duration: nil, artworkUrl: nil, extras: nil,
       replayGainTrackGain: nil, replayGainTrackPeak: nil,
-      replayGainAlbumGain: nil, replayGainAlbumPeak: nil, isVideo: false
+      replayGainAlbumGain: nil, replayGainAlbumPeak: nil, isVideo: false, isLive: false
     )
   }
 }

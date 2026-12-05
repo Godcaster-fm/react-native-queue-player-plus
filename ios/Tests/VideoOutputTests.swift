@@ -9,7 +9,7 @@ final class VideoOutputTests: XCTestCase {
       id: nil, url: "file:///movie.mp4", title: nil, artist: nil, album: nil,
       duration: nil, artworkUrl: nil, extras: nil,
       replayGainTrackGain: nil, replayGainTrackPeak: nil,
-      replayGainAlbumGain: nil, replayGainAlbumPeak: nil, isVideo: true)
+      replayGainAlbumGain: nil, replayGainAlbumPeak: nil, isVideo: true, isLive: false)
     await player.onPlayerQueue {
       var output: AVPlayer?
       let id = player.videoOutputListeners.add { output = $0 }

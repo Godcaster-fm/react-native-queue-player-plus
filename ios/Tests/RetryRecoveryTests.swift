@@ -505,7 +505,7 @@ final class RetryRecoveryTests: XCTestCase {
         id: "t\($0)", url: "https://example.com/\($0).m4a", title: nil, artist: nil,
         album: nil, duration: nil, artworkUrl: nil, extras: nil,
         replayGainTrackGain: nil, replayGainTrackPeak: nil,
-        replayGainAlbumGain: nil, replayGainAlbumPeak: nil, isVideo: false)
+        replayGainAlbumGain: nil, replayGainAlbumPeak: nil, isVideo: false, isLive: false)
     })
     player.currentTrackIndex = 0
     player.engine = engine

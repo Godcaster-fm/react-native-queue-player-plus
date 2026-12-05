@@ -128,9 +128,26 @@ class LookaheadCache(
     // change to `servesPlayback` reaches the next item without rebuilding
     // the player; the item already loading keeps the source it opened.
     return DataSource.Factory {
-      if (servesPlayback) cached.createDataSource() else upstream.createDataSource()
+      if (!servesPlayback) return@Factory upstream.createDataSource()
+      // Live URLs are decided per open, since the factory doesn't know which
+      // item it serves. A live stream must never be read from the cache: an
+      // entry left from before the URL was marked live would replay stale
+      // audio instead of the broadcast.
+      val live = liveUrls
+      if (live.isEmpty()) cached.createDataSource()
+      else LiveBypassDataSource(cached.createDataSource(), upstream.createDataSource()) {
+        it.toString() in liveUrls
+      }
     }
   }
+
+  /**
+   * URLs (as `Uri.toString()`) of the queue's `isLive` tracks. Reads of these
+   * go straight to the origin. Written on main by `TrackPlayer` on every queue
+   * change, read on Media3's loading thread when an item opens.
+   */
+  @Volatile
+  var liveUrls: Set<String> = emptySet()
 
   /**
    * Whether the player's reads go through this cache. False while the
@@ -422,4 +439,42 @@ class LookaheadCache(
     val protectingEvictor: FifoCacheEvictor?,
     val evictionPolicy: EvictionPolicy,
   )
+}
+
+/**
+ * Opens [direct] for a URI [bypass] claims and [cached] for any other, deciding
+ * at `open` since that is the first point the URI is known.
+ */
+@UnstableApi
+internal class LiveBypassDataSource(
+  private val cached: DataSource,
+  private val direct: DataSource,
+  private val bypass: (android.net.Uri) -> Boolean,
+) : DataSource {
+  private var active: DataSource? = null
+
+  override fun addTransferListener(transferListener: androidx.media3.datasource.TransferListener) {
+    cached.addTransferListener(transferListener)
+    direct.addTransferListener(transferListener)
+  }
+
+  override fun open(dataSpec: androidx.media3.datasource.DataSpec): Long {
+    val source = if (bypass(dataSpec.uri)) direct else cached
+    active = source
+    return source.open(dataSpec)
+  }
+
+  override fun read(buffer: ByteArray, offset: Int, length: Int): Int =
+    checkNotNull(active) { "read before open" }.read(buffer, offset, length)
+
+  override fun getUri(): android.net.Uri? = active?.uri
+
+  override fun getResponseHeaders(): Map<String, List<String>> =
+    active?.responseHeaders ?: emptyMap()
+
+  override fun close() {
+    val source = active
+    active = null
+    source?.close()
+  }
 }

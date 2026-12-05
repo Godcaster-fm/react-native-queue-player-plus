@@ -34,7 +34,7 @@ abstract class HybridQueueVideoViewSpec: HybridView() {
   abstract var player: HybridTrackPlayerSpec?
 
   // Methods
-
+  
 
   // Default implementation of `HybridObject.toString()`
   override fun toString(): String {

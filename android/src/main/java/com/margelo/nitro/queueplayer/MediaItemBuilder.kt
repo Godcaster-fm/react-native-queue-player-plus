@@ -128,8 +128,21 @@ object MediaItemBuilder {
       builder.setDurationMs((duration * 1000).toLong())
     }
 
+    // Tag live tracks so the session wrapper can veto seeks and hide the
+    // seek controls from the item alone, without a lookup into the queue.
+    if (track.isLive == true) {
+      builder.setExtras(android.os.Bundle().apply { putBoolean(EXTRA_IS_LIVE, true) })
+    }
+
     return builder.build()
   }
+
+  /** MediaMetadata extras key marking an item built from a `TrackItem.isLive` track. */
+  internal const val EXTRA_IS_LIVE = "queue-player:is-live"
+
+  /** True when [item] was built from a `TrackItem.isLive` track. */
+  internal fun isLive(item: MediaItem?): Boolean =
+    item?.mediaMetadata?.extras?.getBoolean(EXTRA_IS_LIVE, false) == true
 
   /** Change display fields only; retain decoded duration, extras and media configuration. */
   internal fun withDisplayMetadata(item: MediaItem, metadata: MediaMetadata): MediaItem {

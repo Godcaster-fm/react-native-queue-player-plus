@@ -56,6 +56,6 @@ namespace margelo::nitro::queueplayer {
   }
 
   // Methods
-
+  
 
 } // namespace margelo::nitro::queueplayer

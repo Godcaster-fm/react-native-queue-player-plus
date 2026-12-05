@@ -281,7 +281,7 @@ public final class LookaheadCachePrefetcher {
     currentIndex: Int
   ) -> TrackItem? {
     guard let head = tracks.first else { return nil }
-    if !Self.isRemote(head.url) { return nil }
+    if !Self.isPrefetchable(head) { return nil }
     if currentIndex >= 0 && currentIndex < tracks.count {
       if tracks[currentIndex].url == head.url { return nil }
     }
@@ -305,7 +305,13 @@ public final class LookaheadCachePrefetcher {
     let start = max(0, currentIndex + 1)
     if start >= tracks.count { return [] }
     let end = min(start + lookaheadCount, tracks.count)
-    return tracks[start..<end].filter { Self.isRemote($0.url) }
+    return tracks[start..<end].filter { Self.isPrefetchable($0) }
+  }
+
+  /// Remote and not live: a live stream has no end to download and must never
+  /// be cached. Mirrors Android's `LookaheadCacheWriter.isPrefetchable`.
+  private static func isPrefetchable(_ track: TrackItem) -> Bool {
+    isRemote(track.url) && track.isLive != true
   }
 
   /// Test introspection — whether the orchestrator or an in-flight

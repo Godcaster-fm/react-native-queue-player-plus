@@ -86,6 +86,14 @@ class LookaheadCacheWriterTest {
   }
 
   @Test
+  fun `computeTargets and lookbackTarget never pick a live track`() {
+    val w = newWriter()
+    val q = (0..4).map { httpTrack("t$it") }.map { if (it.id == "t0" || it.id == "t2") it.copy(isLive = true) else it }
+    assertEquals(listOf("t1", "t3"), w.computeTargets(q, currentIndex = 0, lookaheadCount = 3).map { it.id })
+    assertEquals(null, w.lookbackTarget(q, currentIndex = 3))
+  }
+
+  @Test
   fun `computeTargets clamps the window to end of queue`() {
     val w = newWriter()
     val q = (0..4).map { httpTrack("t$it") }
@@ -755,6 +763,6 @@ class LookaheadCacheWriterTest {
       artworkUrl = null,
       extras = null,
       replayGainTrackGain = null, replayGainTrackPeak = null,
-      replayGainAlbumGain = null, replayGainAlbumPeak = null, isVideo = false
+      replayGainAlbumGain = null, replayGainAlbumPeak = null, isVideo = false, isLive = false
     )
 }

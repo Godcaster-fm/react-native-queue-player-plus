@@ -422,6 +422,11 @@ extension TrackPlayer {
           _ = try? self.skipToNext()
         case .previousTrack:
           _ = try? self.skipToPrevious()
+        case .skipForward where self.isCurrentTrackLive,
+             .skipBackward where self.isCurrentTrackLive,
+             .changePlaybackPosition where self.isCurrentTrackLive:
+          // A live track has no timeline: jump and scrub are no-ops.
+          break
         case .skipForward(let seconds):
           // Chromecast: relative-seek the receiver from ITS position. AirPlay /
           // local: `routeSeekBy` returns false (no GCK session), so seek the

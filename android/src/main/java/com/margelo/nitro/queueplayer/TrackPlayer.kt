@@ -327,8 +327,23 @@ class TrackPlayer : HybridTrackPlayerSpec(), PlaybackEngineDelegate {
   @VisibleForTesting
   internal var tracks: List<TrackItem> = emptyList()
     set(value) {
-      field = value.map { if (it.isVideo == null) it.copy(isVideo = false) else it }
+      field = value.map { it.withTrackDefaults() }
+      syncLiveUrls()
     }
+
+  /** Point the cache's live-URL bypass at the current queue's live tracks. */
+  private fun syncLiveUrls() {
+    lookaheadCache?.liveUrls = tracks.asSequence()
+      .filter { it.isLive == true }
+      .map { android.net.Uri.parse(it.url).toString() }
+      .toSet()
+  }
+
+  /** Index of a live track paused after it started; resuming it jumps to the live edge. */
+  private var livePausedIndex: Int = -1
+
+  private fun isCurrentTrackLive(): Boolean =
+    tracks.getOrNull(currentTrackIndex)?.isLive == true
 
   @Volatile
   @VisibleForTesting
@@ -1345,6 +1360,7 @@ class TrackPlayer : HybridTrackPlayerSpec(), PlaybackEngineDelegate {
     }
     lookaheadCache = cache
     cache?.servesPlayback = lookaheadConfig.enabled
+    syncLiveUrls()
     // Writer + player factory share state via the cache, not via the
     // http factory instance. Writer is only useful when there's a
     // cache to write into — gate on both `lookaheadConfig.enabled`
@@ -2326,6 +2342,9 @@ class TrackPlayer : HybridTrackPlayerSpec(), PlaybackEngineDelegate {
         // the engine's stale current item happens to be.
         if (currentTrackIndex >= 0) {
           engine.seekTo(currentTrackIndex, 0L)
+          // A live track has no start to return to; the next play goes to
+          // the live edge, the same as a resume after pause.
+          if (isCurrentTrackLive()) livePausedIndex = currentTrackIndex
         }
         recomputeBufferState()
       }
@@ -2339,6 +2358,8 @@ class TrackPlayer : HybridTrackPlayerSpec(), PlaybackEngineDelegate {
   override fun seekTo(position: Double): Promise<Unit> =
     Promise.async {
       onMain {
+        // A live track has no timeline to seek in, locally or on a receiver.
+        if (isCurrentTrackLive()) return@onMain
         val positionMs = (position.coerceAtLeast(0.0) * 1000.0).toLong()
         if (com.margelo.nitro.queueplayer.cast.CastTransportRouter.routeSeekTo(positionMs)) return@onMain
         seekToInternal(position)
@@ -2360,6 +2381,7 @@ class TrackPlayer : HybridTrackPlayerSpec(), PlaybackEngineDelegate {
     // prefetcher's existing chain stays valid. The omission is
     // deliberate, not a forgotten case.
     if (!position.isFinite()) return
+    if (isCurrentTrackLive()) return
     // Protect against ExoPlayer's "seek on an unseekable track silently resets
     // to the start" behaviour: no-op the seek once the item is loaded
     // (STATE_READY / ENDED) AND confirmed unseekable (a live source, or a VBR
@@ -3422,7 +3444,7 @@ class TrackPlayer : HybridTrackPlayerSpec(), PlaybackEngineDelegate {
     val delta = QueueChangeDelta(
       revision = queueRevision.toDouble(),
       length = tracks.size.toDouble(),
-      inserted = inserted.map { if (it.isVideo == null) it.copy(isVideo = false) else it }.toTypedArray(),
+      inserted = inserted.map { it.withTrackDefaults() }.toTypedArray(),
       insertedAt = insertedAt.toDouble(),
       removed = removed.map { it.toDouble() }.toDoubleArray(),
       movedFrom = movedFrom.toDouble(),
@@ -4072,6 +4094,7 @@ class TrackPlayer : HybridTrackPlayerSpec(), PlaybackEngineDelegate {
       // — e.g. INTERRUPTION from a focus loss — would otherwise
       // mislabel the following USER-initiated resume.
       pendingStateChangeReason = mapPlayWhenReadyReason(playWhenReadyReason)
+      handleLivePlayWhenReadyChange(engine)
     }
     emitStateIfChanged()
     // Buffer state rides the same Media3 state transitions (STATE_BUFFERING ↔
@@ -4081,6 +4104,30 @@ class TrackPlayer : HybridTrackPlayerSpec(), PlaybackEngineDelegate {
     // here would invoke [queueEndListeners] twice on a natural
     // STATE_ENDED (state-emit dedup masks the redundant emit, but
     // the listener fan-out is unconditional).
+  }
+
+  /**
+   * A live track resumed after a pause goes back to the live edge rather than
+   * picking up the stale buffer where it stopped. Hooked on the play-intent
+   * change itself so every route to a resume is covered: `play()`, the lock
+   * screen, media buttons, and an audio-focus regain. Seeking to the default
+   * position lands on the live edge for a live HLS/DASH window and re-opens a
+   * progressive stream (Icecast and the like), which is the live edge too.
+   */
+  @MainThread
+  private fun handleLivePlayWhenReadyChange(engine: PlaybackEngine) {
+    val p = player ?: return
+    val idx = currentTrackIndex
+    if (!isCurrentTrackLive()) {
+      livePausedIndex = -1
+      return
+    }
+    if (!p.playWhenReady) {
+      if (hasStartedPlaying) livePausedIndex = idx
+    } else if (livePausedIndex == idx) {
+      livePausedIndex = -1
+      engine.seekTo(idx, C.TIME_UNSET)
+    }
   }
 
   override fun onIsPlayingChanged(engine: PlaybackEngine, isPlaying: Boolean) {
@@ -5245,3 +5292,8 @@ class TrackPlayer : HybridTrackPlayerSpec(), PlaybackEngineDelegate {
     }
   }
 }
+
+/** Materialize optional-boolean defaults before exposing queued tracks back to consumers. */
+internal fun TrackItem.withTrackDefaults(): TrackItem =
+  if (isVideo != null && isLive != null) this
+  else copy(isVideo = isVideo ?: false, isLive = isLive ?: false)

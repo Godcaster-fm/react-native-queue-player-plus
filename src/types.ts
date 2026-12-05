@@ -91,6 +91,15 @@ export interface TrackItem {
   replayGainAlbumPeak?: number;
   /** Whether this track contains video. Defaults to false when omitted. */
   isVideo?: boolean;
+  /**
+   * Whether this track is a live stream. Defaults to false when omitted.
+   *
+   * A live track is never written to or read from the lookahead cache, and is
+   * never prefetched. Seeking (`seekTo`, lock-screen scrubbing, and
+   * jump forward / back) is a no-op. Resuming with play after a pause or stop
+   * goes to the live edge instead of continuing from where it paused.
+   */
+  isLive?: boolean;
 }
 
 /**

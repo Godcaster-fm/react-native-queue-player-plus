@@ -55,7 +55,7 @@ namespace margelo::nitro::queueplayer {
 
   public:
     // Methods
-
+    
 
   private:
     jni::global_ref<JHybridQueueVideoViewSpec::JavaPart> _javaPart;

@@ -137,7 +137,7 @@ namespace margelo::nitro::queueplayer::bridge::swift {
     QueuePlayer::HybridEqualizerSpec_cxx& swiftPart = swiftWrapper->getSwiftPart();
     return swiftPart.toUnsafe();
   }
-
+  
   // pragma MARK: std::shared_ptr<HybridTrackPlayerSpec>
   std::shared_ptr<HybridTrackPlayerSpec> create_std__shared_ptr_HybridTrackPlayerSpec_(void* NON_NULL swiftUnsafePointer) noexcept {
     QueuePlayer::HybridTrackPlayerSpec_cxx swiftPart = QueuePlayer::HybridTrackPlayerSpec_cxx::fromUnsafe(swiftUnsafePointer);
@@ -153,7 +153,7 @@ namespace margelo::nitro::queueplayer::bridge::swift {
     QueuePlayer::HybridTrackPlayerSpec_cxx& swiftPart = swiftWrapper->getSwiftPart();
     return swiftPart.toUnsafe();
   }
-
+  
   // pragma MARK: std::shared_ptr<HybridQueueVideoViewSpec>
   std::shared_ptr<HybridQueueVideoViewSpec> create_std__shared_ptr_HybridQueueVideoViewSpec_(void* NON_NULL swiftUnsafePointer) noexcept {
     QueuePlayer::HybridQueueVideoViewSpec_cxx swiftPart = QueuePlayer::HybridQueueVideoViewSpec_cxx::fromUnsafe(swiftUnsafePointer);

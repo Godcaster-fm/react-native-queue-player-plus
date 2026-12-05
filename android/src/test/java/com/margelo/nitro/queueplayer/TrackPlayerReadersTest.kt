@@ -63,7 +63,7 @@ class TrackPlayerReadersTest {
       id = null, url = "file:///queue-player-test/video.m4a",
       title = null, artist = null, album = null, duration = null, artworkUrl = null,
       extras = null, replayGainTrackGain = null, replayGainTrackPeak = null,
-      replayGainAlbumGain = null, replayGainAlbumPeak = null, isVideo = null)
+      replayGainAlbumGain = null, replayGainAlbumPeak = null, isVideo = null, isLive = null)
     val deltas = mutableListOf<QueueChangeDelta>()
     val dispose = player.onQueueChange { delta, _, _ -> deltas.add(delta) }
     player.setQueueInternal(listOf(track, track.copy(isVideo = true)))
@@ -74,12 +74,28 @@ class TrackPlayerReadersTest {
   }
 
   @Test
+  fun `queue tracks default isLive to false and preserve explicit values`() {
+    val track = TrackItem(
+      id = null, url = "file:///queue-player-test/live.m4a",
+      title = null, artist = null, album = null, duration = null, artworkUrl = null,
+      extras = null, replayGainTrackGain = null, replayGainTrackPeak = null,
+      replayGainAlbumGain = null, replayGainAlbumPeak = null, isVideo = null, isLive = null)
+    val deltas = mutableListOf<QueueChangeDelta>()
+    val dispose = player.onQueueChange { delta, _, _ -> deltas.add(delta) }
+    player.setQueueInternal(listOf(track, track.copy(isLive = true)))
+    player.addToQueueInternal(listOf(track, track.copy(isLive = true)), null)
+    assertEquals(listOf(false, true, false, true), player.tracks.map { it.isLive })
+    assertEquals(listOf(false, true), deltas.last().inserted.map { it.isLive })
+    dispose()
+  }
+
+  @Test
   fun `video output follows video audio transitions and clearing the queue`() {
     val track = TrackItem(
       id = null, url = "file:///queue-player-test/video.mp4",
       title = null, artist = null, album = null, duration = null, artworkUrl = null,
       extras = null, replayGainTrackGain = null, replayGainTrackPeak = null,
-      replayGainAlbumGain = null, replayGainAlbumPeak = null, isVideo = true)
+      replayGainAlbumGain = null, replayGainAlbumPeak = null, isVideo = true, isLive = false)
     val outputs = mutableListOf<androidx.media3.exoplayer.ExoPlayer?>()
     val id = player.videoOutputListeners.add { outputs.add(it) }
     player.setQueueInternal(listOf(track, track.copy(isVideo = false)))
@@ -108,7 +124,7 @@ class TrackPlayerReadersTest {
       id = "local", url = "file:///queue-player-test/progress.m4a",
       title = null, artist = null, album = null, duration = null, artworkUrl = null,
       extras = null, replayGainTrackGain = null, replayGainTrackPeak = null,
-      replayGainAlbumGain = null, replayGainAlbumPeak = null, isVideo = false)
+      replayGainAlbumGain = null, replayGainAlbumPeak = null, isVideo = false, isLive = false)
     player.setQueueInternal(listOf(track))
     serviceHandle.engine.seekTo(0, 12_500)
     val snapshot = player.getProgress()

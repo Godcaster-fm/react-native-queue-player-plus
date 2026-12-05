@@ -80,7 +80,7 @@ class TrackPlayerTransportTest {
     // currentTrackIndex while the ExoPlayer is still IDLE.
     // iOS parity: paused-with-queue returns PAUSED, not NONE.
     player.tracks = listOf(
-      TrackItem("t1", "https://example.com/1.m4a", null, null, null, null, null, null, null, null, null, null, isVideo = false)
+      TrackItem("t1", "https://example.com/1.m4a", null, null, null, null, null, null, null, null, null, null, isVideo = false, isLive = false)
     )
     player.currentTrackIndex = 0
 
@@ -104,13 +104,25 @@ class TrackPlayerTransportTest {
     // on eventually-seekable content still lands. The reset-to-start protection
     // applies once the item is loaded (STATE_READY) and confirmed unseekable.
     player.setQueueInternal(
-      (1..3).map { TrackItem("t$it", "https://example.com/$it.m4a", null, null, null, null, null, null, null, null, null, null, isVideo = false) }
+      (1..3).map { TrackItem("t$it", "https://example.com/$it.m4a", null, null, null, null, null, null, null, null, null, null, isVideo = false, isLive = false) }
     )
     player.currentTrackIndex = 0
 
     player.seekToInternal(42.0)
 
     assertEquals(42_000L, player.player!!.currentPosition)
+  }
+
+  @Test
+  fun `seekToInternal is a no-op on a live track`() {
+    player.setQueueInternal(
+      listOf(TrackItem("live", "https://example.com/live", null, null, null, null, null, null, null, null, null, null, isVideo = false, isLive = true))
+    )
+    player.currentTrackIndex = 0
+
+    player.seekToInternal(42.0)
+
+    assertEquals(0L, player.player!!.currentPosition)
   }
 
   @Test

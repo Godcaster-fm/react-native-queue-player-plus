@@ -122,7 +122,10 @@ final class NowPlayingInfo {
     }
     var info: [String: Any] = [:]
     applyMetadata(snapshot.track, into: &info)
-    if snapshot.durationSeconds.isFinite && snapshot.durationSeconds > 0 {
+    if snapshot.track?.isLive == true {
+      // Shows the live badge and drops the scrubber, which can't move a live stream.
+      info[MPNowPlayingInfoPropertyIsLiveStream] = true
+    } else if snapshot.durationSeconds.isFinite && snapshot.durationSeconds > 0 {
       info[MPMediaItemPropertyPlaybackDuration] = snapshot.durationSeconds
     }
     info[MPNowPlayingInfoPropertyMediaType] =
@@ -209,7 +212,8 @@ final class NowPlayingInfo {
       return logSkip("positionAndRate", trigger: trigger, reason: "noDictionary", waited: waited)
     }
     applyPositionAndRate(snapshot, into: &info)
-    if snapshot.durationSeconds.isFinite && snapshot.durationSeconds > 0 {
+    if snapshot.track?.isLive != true,
+       snapshot.durationSeconds.isFinite && snapshot.durationSeconds > 0 {
       info[MPMediaItemPropertyPlaybackDuration] = snapshot.durationSeconds
     }
     MPNowPlayingInfoCenter.default().nowPlayingInfo = info

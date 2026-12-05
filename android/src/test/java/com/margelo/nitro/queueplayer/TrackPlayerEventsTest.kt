@@ -46,7 +46,7 @@ class TrackPlayerEventsTest {
     title = null, artist = null, album = null,
     duration = null, artworkUrl = null, extras = null,
     replayGainTrackGain = null, replayGainTrackPeak = null,
-    replayGainAlbumGain = null, replayGainAlbumPeak = null, isVideo = false
+    replayGainAlbumGain = null, replayGainAlbumPeak = null, isVideo = false, isLive = false
   )
 
   private lateinit var serviceHandle: PlaybackServiceTestHandle
@@ -385,8 +385,8 @@ class TrackPlayerEventsTest {
     //   - listener must NOT clobber the logical -1 from the Kotlin
     //     side with the ExoPlayer-derived 0
     player.tracks = listOf(
-      TrackItem("a", "file:///queue-player-test/a.m4a", null, null, null, null, null, null, null, null, null, null, isVideo = false),
-      TrackItem("b", "file:///queue-player-test/b.m4a", null, null, null, null, null, null, null, null, null, null, isVideo = false)
+      TrackItem("a", "file:///queue-player-test/a.m4a", null, null, null, null, null, null, null, null, null, null, isVideo = false, isLive = false),
+      TrackItem("b", "file:///queue-player-test/b.m4a", null, null, null, null, null, null, null, null, null, null, isVideo = false, isLive = false)
     )
     player.currentTrackIndex = -1
 
@@ -416,7 +416,7 @@ class TrackPlayerEventsTest {
   @Test
   fun `handleMediaItemTransition REASON_SEEK consumes the pending track change reason`() {
     player.tracks = (1..5).map {
-      TrackItem("t$it", "file:///queue-player-test/t$it.m4a", null, null, null, null, null, null, null, null, null, null, isVideo = false)
+      TrackItem("t$it", "file:///queue-player-test/t$it.m4a", null, null, null, null, null, null, null, null, null, null, isVideo = false, isLive = false)
     }
     player.currentTrackIndex = 2
 
@@ -440,7 +440,7 @@ class TrackPlayerEventsTest {
   @Test
   fun `handleMediaItemTransition REASON_SEEK without stashed reason falls back to SEEK`() {
     player.tracks = (1..5).map {
-      TrackItem("t$it", "file:///queue-player-test/t$it.m4a", null, null, null, null, null, null, null, null, null, null, isVideo = false)
+      TrackItem("t$it", "file:///queue-player-test/t$it.m4a", null, null, null, null, null, null, null, null, null, null, isVideo = false, isLive = false)
     }
     player.currentTrackIndex = 2
 
@@ -456,11 +456,11 @@ class TrackPlayerEventsTest {
 
   @Test
   fun `handleMediaItemTransition fires callback with current track snapshot`() {
-    val t2 = TrackItem("t2", "file:///queue-player-test/t2.m4a", null, null, null, null, null, null, null, null, null, null, isVideo = false)
+    val t2 = TrackItem("t2", "file:///queue-player-test/t2.m4a", null, null, null, null, null, null, null, null, null, null, isVideo = false, isLive = false)
     player.tracks = listOf(
-      TrackItem("t1", "file:///queue-player-test/t1.m4a", null, null, null, null, null, null, null, null, null, null, isVideo = false),
+      TrackItem("t1", "file:///queue-player-test/t1.m4a", null, null, null, null, null, null, null, null, null, null, isVideo = false, isLive = false),
       t2,
-      TrackItem("t3", "file:///queue-player-test/t3.m4a", null, null, null, null, null, null, null, null, null, null, isVideo = false)
+      TrackItem("t3", "file:///queue-player-test/t3.m4a", null, null, null, null, null, null, null, null, null, null, isVideo = false, isLive = false)
     )
     player.currentTrackIndex = 1
 
@@ -488,8 +488,8 @@ class TrackPlayerEventsTest {
   @Test
   fun `handleMediaItemTransition PLAYLIST_CHANGED reports null transitionGapMs`() {
     player.tracks = listOf(
-      TrackItem("t1", "file:///queue-player-test/t1.m4a", null, null, null, null, null, null, null, null, null, null, isVideo = false),
-      TrackItem("t2", "file:///queue-player-test/t2.m4a", null, null, null, null, null, null, null, null, null, null, isVideo = false)
+      TrackItem("t1", "file:///queue-player-test/t1.m4a", null, null, null, null, null, null, null, null, null, null, isVideo = false, isLive = false),
+      TrackItem("t2", "file:///queue-player-test/t2.m4a", null, null, null, null, null, null, null, null, null, null, isVideo = false, isLive = false)
     )
     player.currentTrackIndex = 0
 
@@ -511,7 +511,7 @@ class TrackPlayerEventsTest {
   @Test
   fun `handleMediaItemTransition SEEK reports null transitionGapMs`() {
     player.tracks = (1..3).map {
-      TrackItem("t$it", "file:///queue-player-test/t$it.m4a", null, null, null, null, null, null, null, null, null, null, isVideo = false)
+      TrackItem("t$it", "file:///queue-player-test/t$it.m4a", null, null, null, null, null, null, null, null, null, null, isVideo = false, isLive = false)
     }
     player.currentTrackIndex = 1
 
@@ -530,7 +530,7 @@ class TrackPlayerEventsTest {
   @Test
   fun `maybeEmitQueueEnd does nothing on non-ENDED states`() {
     player.tracks = listOf(
-      TrackItem("t1", "file:///queue-player-test/t1.m4a", null, null, null, null, null, null, null, null, null, null, isVideo = false)
+      TrackItem("t1", "file:///queue-player-test/t1.m4a", null, null, null, null, null, null, null, null, null, null, isVideo = false, isLive = false)
     )
     var queueEndFires = 0
     player.onQueueEnd { queueEndFires += 1 }
@@ -560,7 +560,7 @@ class TrackPlayerEventsTest {
   @Test
   fun `maybeEmitQueueEnd fires queueEnd and ENDED state on STATE_ENDED with tracks`() {
     player.tracks = (1..3).map {
-      TrackItem("t$it", "file:///queue-player-test/t$it.m4a", null, null, null, null, null, null, null, null, null, null, isVideo = false)
+      TrackItem("t$it", "file:///queue-player-test/t$it.m4a", null, null, null, null, null, null, null, null, null, null, isVideo = false, isLive = false)
     }
 
     var queueEndFires = 0
@@ -585,7 +585,7 @@ class TrackPlayerEventsTest {
   fun `emitStateIfChanged defaults pending reason to SYSTEM on terminal state`() {
     player.setQueueInternal(
       (1..1).map {
-        TrackItem("t$it", "file:///queue-player-test/t$it.m4a", null, null, null, null, null, null, null, null, null, null, isVideo = false)
+        TrackItem("t$it", "file:///queue-player-test/t$it.m4a", null, null, null, null, null, null, null, null, null, null, isVideo = false, isLive = false)
       }
     )
     // Manually reset dedup so the next call emits

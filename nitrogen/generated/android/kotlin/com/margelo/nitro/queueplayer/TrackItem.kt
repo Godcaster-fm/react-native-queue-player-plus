@@ -56,7 +56,10 @@ data class TrackItem(
   val replayGainAlbumPeak: Double?,
   @DoNotStrip
   @Keep
-  val isVideo: Boolean?
+  val isVideo: Boolean?,
+  @DoNotStrip
+  @Keep
+  val isLive: Boolean?
 ) {
   /* primary constructor */
 
@@ -76,6 +79,7 @@ data class TrackItem(
       && Objects.deepEquals(this.replayGainAlbumGain, other.replayGainAlbumGain)
       && Objects.deepEquals(this.replayGainAlbumPeak, other.replayGainAlbumPeak)
       && Objects.deepEquals(this.isVideo, other.isVideo)
+      && Objects.deepEquals(this.isLive, other.isLive)
   }
 
   override fun hashCode(): Int {
@@ -92,7 +96,8 @@ data class TrackItem(
       replayGainTrackPeak,
       replayGainAlbumGain,
       replayGainAlbumPeak,
-      isVideo
+      isVideo,
+      isLive
     ).contentDeepHashCode()
   }
 
@@ -104,8 +109,8 @@ data class TrackItem(
     @Keep
     @Suppress("unused")
     @JvmStatic
-    private fun fromCpp(id: String?, url: String, title: String?, artist: String?, album: String?, duration: Double?, artworkUrl: String?, extras: Map<String, String>?, replayGainTrackGain: Double?, replayGainTrackPeak: Double?, replayGainAlbumGain: Double?, replayGainAlbumPeak: Double?, isVideo: Boolean?): TrackItem {
-      return TrackItem(id, url, title, artist, album, duration, artworkUrl, extras, replayGainTrackGain, replayGainTrackPeak, replayGainAlbumGain, replayGainAlbumPeak, isVideo)
+    private fun fromCpp(id: String?, url: String, title: String?, artist: String?, album: String?, duration: Double?, artworkUrl: String?, extras: Map<String, String>?, replayGainTrackGain: Double?, replayGainTrackPeak: Double?, replayGainAlbumGain: Double?, replayGainAlbumPeak: Double?, isVideo: Boolean?, isLive: Boolean?): TrackItem {
+      return TrackItem(id, url, title, artist, album, duration, artworkUrl, extras, replayGainTrackGain, replayGainTrackPeak, replayGainAlbumGain, replayGainAlbumPeak, isVideo, isLive)
     }
   }
 }

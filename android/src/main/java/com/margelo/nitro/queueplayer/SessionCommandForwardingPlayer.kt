@@ -5,6 +5,7 @@ import androidx.media3.common.ForwardingSimpleBasePlayer
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
+import androidx.media3.common.SimpleBasePlayer
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaSession
 import com.google.common.util.concurrent.Futures
@@ -43,6 +44,13 @@ internal class SessionCommandForwardingPlayer(
 ) : ForwardingSimpleBasePlayer(initialPlayer) {
 
   companion object {
+    /** In-item seek commands that are no-ops on a live track. */
+    private val LIVE_BLOCKED_SEEKS = setOf(
+      Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM,
+      Player.COMMAND_SEEK_FORWARD,
+      Player.COMMAND_SEEK_BACK,
+    )
+
     // An in-process result for browse requests whose JS handler owns the
     // queue. Media3 applies an empty result as a clear, so the callback must
     // return an explicit marker that this wrapper consumes without forwarding.
@@ -101,6 +109,13 @@ internal class SessionCommandForwardingPlayer(
   ): ListenableFuture<*> {
     if (!isControllerRequest()) {
       return super.handleSeek(mediaItemIndex, positionMs, seekCommand)
+    }
+    // A live track has no timeline to move through: jump forward / back and
+    // scrubbing are no-ops. Queue skips and the default-position seek still
+    // pass.
+    if (seekCommand in LIVE_BLOCKED_SEEKS && MediaItemBuilder.isLive(currentMediaItem)) {
+      commandHandler()?.onTransportCommand()
+      return Futures.immediateVoidFuture()
     }
     return when (seekCommand) {
       Player.COMMAND_SEEK_TO_NEXT,
@@ -164,6 +179,21 @@ internal class SessionCommandForwardingPlayer(
         super.handleSeek(mediaItemIndex, positionMs, seekCommand)
       }
     }
+  }
+
+  /**
+   * Withhold the in-item seek commands while a live item is current, so the
+   * lock screen, notification and Android Auto drop the scrubber and the
+   * jump buttons instead of offering controls that do nothing. Re-derived on
+   * every state refresh, which a media-item transition triggers.
+   */
+  override fun getState(): SimpleBasePlayer.State {
+    val state = super.getState()
+    if (!MediaItemBuilder.isLive(player.currentMediaItem)) return state
+    val commands = state.availableCommands.buildUpon()
+      .removeAll(*LIVE_BLOCKED_SEEKS.toIntArray())
+      .build()
+    return state.buildUpon().setAvailableCommands(commands).build()
   }
 
   // True once the current item is loaded (STATE_READY / ENDED) AND confirmed

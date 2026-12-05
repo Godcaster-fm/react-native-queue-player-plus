@@ -57,7 +57,7 @@ final class TrackPlayerSeekTests: XCTestCase {
       id: nil, url: url.absoluteString, title: nil, artist: nil, album: nil,
       duration: nil, artworkUrl: nil, extras: nil,
       replayGainTrackGain: nil, replayGainTrackPeak: nil,
-      replayGainAlbumGain: nil, replayGainAlbumPeak: nil, isVideo: true)
+      replayGainAlbumGain: nil, replayGainAlbumPeak: nil, isVideo: true, isLive: false)
     await player.onPlayerQueue {
       _ = player.queueState.replaceAll([video])
       player.currentTrackIndex = 0

@@ -19,11 +19,11 @@ public final class QueuePlayerAutolinking {
       return __cxxWrapped.getCxxPart()
     }()
   }
-
+  
   public static func isQueueVideoViewRecyclable() -> Bool {
     return QueueVideoView.self is any RecyclableView.Type
   }
-
+  
   public static func createTrackPlayer() -> bridge.std__shared_ptr_HybridTrackPlayerSpec_ {
     let hybridObject = TrackPlayer()
     return { () -> bridge.std__shared_ptr_HybridTrackPlayerSpec_ in

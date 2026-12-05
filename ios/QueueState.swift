@@ -73,7 +73,8 @@ internal struct QueueState {
       id: old.id, url: old.url, title: title, artist: artist, album: album,
       duration: old.duration, artworkUrl: artwork, extras: old.extras,
       replayGainTrackGain: old.replayGainTrackGain, replayGainTrackPeak: old.replayGainTrackPeak,
-      replayGainAlbumGain: old.replayGainAlbumGain, replayGainAlbumPeak: old.replayGainAlbumPeak, isVideo: old.isVideo)
+      replayGainAlbumGain: old.replayGainAlbumGain, replayGainAlbumPeak: old.replayGainAlbumPeak, isVideo: old.isVideo,
+      isLive: old.isLive)
     tracks[index] = updated
     return updated
   }
@@ -82,12 +83,12 @@ internal struct QueueState {
 internal extension TrackItem {
   /// Materialize defaults before exposing queued tracks back to consumers.
   func withTrackDefaults() -> TrackItem {
-    guard isVideo == nil else { return self }
+    guard isVideo == nil || isLive == nil else { return self }
     return TrackItem(
       id: id, url: url, title: title, artist: artist, album: album,
       duration: duration, artworkUrl: artworkUrl, extras: extras,
       replayGainTrackGain: replayGainTrackGain, replayGainTrackPeak: replayGainTrackPeak,
       replayGainAlbumGain: replayGainAlbumGain, replayGainAlbumPeak: replayGainAlbumPeak,
-      isVideo: false)
+      isVideo: isVideo ?? false, isLive: isLive ?? false)
   }
 }

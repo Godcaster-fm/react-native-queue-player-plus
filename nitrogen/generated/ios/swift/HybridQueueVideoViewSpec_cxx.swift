@@ -84,7 +84,7 @@ open class HybridQueueVideoViewSpec_cxx {
     }
   }
 
-
+  
 
   /**
    * Get the memory size of the Swift class (plus size of any other allocations)
@@ -156,20 +156,20 @@ open class HybridQueueVideoViewSpec_cxx {
   public final func getView() -> UnsafeMutableRawPointer {
     return Unmanaged.passRetained(__implementation.view).toOpaque()
   }
-
+  
   public final func beforeUpdate() {
     __implementation.beforeUpdate()
   }
-
+  
   public final func afterUpdate() {
     __implementation.afterUpdate()
   }
-
+  
   public final func maybePrepareForRecycle() {
     guard let recyclable = __implementation as? any RecyclableView else { return }
     recyclable.prepareForRecycle()
   }
-
+  
   public final func onDropView() {
     __implementation.onDropView()
   }

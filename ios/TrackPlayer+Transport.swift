@@ -56,6 +56,19 @@ extension TrackPlayer {
       // re-post the item's end. A skip, a seek or a fresh queue leaves this
       // state; play() alone restarts nothing.
       if self.reachedQueueEnd, self.currentTrackIndex >= 0 { return }
+      // A live track resumed after a pause or stop goes back to the live edge.
+      // A fresh item is the one way that works for every live source: AVPlayer
+      // opens live HLS at the edge, and a progressive stream re-requests now.
+      if let pausedQid = self.livePausedQueueItemId {
+        self.livePausedQueueItemId = nil
+        if self.isCurrentTrackLive,
+           pausedQid == self.queueItemIds[safe: self.currentTrackIndex],
+           self.engine != nil {
+          self.performingMutation {
+            self.fullRebuildPlayerQueue(forcingReinstall: true)
+          }
+        }
+      }
       self.pendingStateChangeReason = self.pendingStateChangeReason ?? .user
       self.wantsToPlay = true
       // An explicit play ends an interruption from the user's side: the
@@ -136,6 +149,7 @@ extension TrackPlayer {
       // An explicit pause outranks a pending stall recovery: without this the
       // buffer refilling afterwards would restart audio the user just stopped.
       self.isRecoveringFromStall = false
+      self.markLivePausedIfNeeded()
       self.engine?.pause()
       self.recomputeBufferState()
     }
@@ -149,10 +163,18 @@ extension TrackPlayer {
       guard let engine = self.engine else { return }
       self.pendingStateChangeReason = self.pendingStateChangeReason ?? .user
       self.wantsToPlay = false
+      self.markLivePausedIfNeeded()
       self.hasStartedPlaying = false
       engine.stop()
       self.recomputeBufferState()
     }
+  }
+
+  /// Remember a started live track being paused, so the next `play()`
+  /// resumes it at the live edge.
+  internal func markLivePausedIfNeeded() {
+    guard isCurrentTrackLive, hasStartedPlaying else { return }
+    livePausedQueueItemId = queueItemIds[safe: currentTrackIndex]
   }
 
   /// Seek within the current track. Position in seconds; negative
@@ -168,6 +190,11 @@ extension TrackPlayer {
       // (NaN / ±Infinity) inputs are silent no-ops. See
       // `InputGuards.sanitisedSeekPosition` for the rationale.
       guard let position = InputGuards.sanitisedSeekPosition(position) else {
+        promise.resolve()
+        return
+      }
+      // A live track has no timeline to seek in, locally or on a receiver.
+      if self.isCurrentTrackLive {
         promise.resolve()
         return
       }

@@ -13,7 +13,7 @@ public protocol HybridQueueVideoViewSpec_protocol: HybridObject, HybridView {
   var player: (any HybridTrackPlayerSpec)? { get set }
 
   // Methods
-
+  
 }
 
 public extension HybridQueueVideoViewSpec_protocol {
