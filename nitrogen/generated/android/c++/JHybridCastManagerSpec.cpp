@@ -358,6 +358,32 @@ namespace margelo::nitro::queueplayer {
       }
     }();
   }
+  std::function<void()> JHybridCastManagerSpec::onConnected(const std::function<void(const CastRoute& /* route */)>& callback) {
+    static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<JFunc_void::javaobject>(jni::alias_ref<JFunc_void_CastRoute::javaobject> /* callback */)>("onConnected_cxx");
+    auto __result = method(_javaPart, JFunc_void_CastRoute_cxx::fromCpp(callback));
+    return [&]() -> std::function<void()> {
+      if (__result->isInstanceOf(JFunc_void_cxx::javaClassStatic())) [[likely]] {
+        auto downcast = jni::static_ref_cast<JFunc_void_cxx::javaobject>(__result);
+        return downcast->cthis()->getFunction();
+      } else {
+        auto __resultRef = jni::make_global(__result);
+        return JNICallable<JFunc_void, void()>(std::move(__resultRef));
+      }
+    }();
+  }
+  std::function<void()> JHybridCastManagerSpec::onDisconnected(const std::function<void()>& callback) {
+    static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<JFunc_void::javaobject>(jni::alias_ref<JFunc_void::javaobject> /* callback */)>("onDisconnected_cxx");
+    auto __result = method(_javaPart, JFunc_void_cxx::fromCpp(callback));
+    return [&]() -> std::function<void()> {
+      if (__result->isInstanceOf(JFunc_void_cxx::javaClassStatic())) [[likely]] {
+        auto downcast = jni::static_ref_cast<JFunc_void_cxx::javaobject>(__result);
+        return downcast->cthis()->getFunction();
+      } else {
+        auto __resultRef = jni::make_global(__result);
+        return JNICallable<JFunc_void, void()>(std::move(__resultRef));
+      }
+    }();
+  }
   std::function<void()> JHybridCastManagerSpec::onLocalNetworkPermissionChange(const std::function<void(const CastLocalNetworkPermissionEvent& /* event */)>& callback) {
     static const auto method = _javaPart->javaClassStatic()->getMethod<jni::local_ref<JFunc_void::javaobject>(jni::alias_ref<JFunc_void_CastLocalNetworkPermissionEvent::javaobject> /* callback */)>("onLocalNetworkPermissionChange_cxx");
     auto __result = method(_javaPart, JFunc_void_CastLocalNetworkPermissionEvent_cxx::fromCpp(callback));

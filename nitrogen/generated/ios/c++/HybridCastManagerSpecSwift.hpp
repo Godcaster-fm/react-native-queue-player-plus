@@ -274,6 +274,22 @@ namespace margelo::nitro::queueplayer {
       auto __value = std::move(__result.value());
       return __value;
     }
+    inline std::function<void()> onConnected(const std::function<void(const CastRoute& /* route */)>& callback) override {
+      auto __result = _swiftPart.onConnected(callback);
+      if (__result.hasError()) [[unlikely]] {
+        std::rethrow_exception(__result.error());
+      }
+      auto __value = std::move(__result.value());
+      return __value;
+    }
+    inline std::function<void()> onDisconnected(const std::function<void()>& callback) override {
+      auto __result = _swiftPart.onDisconnected(callback);
+      if (__result.hasError()) [[unlikely]] {
+        std::rethrow_exception(__result.error());
+      }
+      auto __value = std::move(__result.value());
+      return __value;
+    }
     inline std::function<void()> onLocalNetworkPermissionChange(const std::function<void(const CastLocalNetworkPermissionEvent& /* event */)>& callback) override {
       auto __result = _swiftPart.onLocalNetworkPermissionChange(callback);
       if (__result.hasError()) [[unlikely]] {

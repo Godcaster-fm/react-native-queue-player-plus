@@ -478,6 +478,46 @@ open class HybridCastManagerSpec_cxx {
   }
   
   @inline(__always)
+  public final func onConnected(callback: bridge.Func_void_CastRoute) -> bridge.Result_std__function_void____ {
+    do {
+      let __result = try self.__implementation.onConnected(callback: { () -> (CastRoute) -> Void in
+        let __wrappedFunction = bridge.wrap_Func_void_CastRoute(callback)
+        return { (__route: CastRoute) -> Void in
+          __wrappedFunction.call(__route)
+        }
+      }())
+      let __resultCpp = { () -> bridge.Func_void in
+        let __closureWrapper = Func_void(__result)
+        return bridge.create_Func_void(__closureWrapper.toUnsafe())
+      }()
+      return bridge.create_Result_std__function_void____(__resultCpp)
+    } catch (let __error) {
+      let __exceptionPtr = __error.toCpp()
+      return bridge.create_Result_std__function_void____(__exceptionPtr)
+    }
+  }
+  
+  @inline(__always)
+  public final func onDisconnected(callback: bridge.Func_void) -> bridge.Result_std__function_void____ {
+    do {
+      let __result = try self.__implementation.onDisconnected(callback: { () -> () -> Void in
+        let __wrappedFunction = bridge.wrap_Func_void(callback)
+        return { () -> Void in
+          __wrappedFunction.call()
+        }
+      }())
+      let __resultCpp = { () -> bridge.Func_void in
+        let __closureWrapper = Func_void(__result)
+        return bridge.create_Func_void(__closureWrapper.toUnsafe())
+      }()
+      return bridge.create_Result_std__function_void____(__resultCpp)
+    } catch (let __error) {
+      let __exceptionPtr = __error.toCpp()
+      return bridge.create_Result_std__function_void____(__exceptionPtr)
+    }
+  }
+  
+  @inline(__always)
   public final func onLocalNetworkPermissionChange(callback: bridge.Func_void_CastLocalNetworkPermissionEvent) -> bridge.Result_std__function_void____ {
     do {
       let __result = try self.__implementation.onLocalNetworkPermissionChange(callback: { () -> (CastLocalNetworkPermissionEvent) -> Void in

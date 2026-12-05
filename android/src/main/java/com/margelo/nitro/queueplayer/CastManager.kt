@@ -83,6 +83,12 @@ class CastManager : HybridCastManagerSpec() {
   private val discoveryStateListeners = ConcurrentHashMap<Long, (CastDiscoveryState) -> Unit>()
   private val sessionDiedListeners = ConcurrentHashMap<Long, (CastSessionDiedEvent) -> Unit>()
   private val lnaListeners = ConcurrentHashMap<Long, (CastLocalNetworkPermissionEvent) -> Unit>()
+  private val connectedListeners = ConcurrentHashMap<Long, (CastRoute) -> Unit>()
+  private val disconnectedListeners = ConcurrentHashMap<Long, () -> Unit>()
+
+  // Receiver id of the remote route last announced via `onConnected`, or
+  // null while local. Main-thread confined (only touched in [dispatchRoute]).
+  private var lastConnectedReceiverId: String? = null
   private val nextListenerId = AtomicLong(0)
 
   @Volatile
@@ -214,7 +220,7 @@ class CastManager : HybridCastManagerSpec() {
       val r = currentRoute
       pendingChromecastConnect.getAndSet(null)?.resolve(Unit)
       mainHandler.post {
-        for (l in routeListeners.values) l(r)
+        dispatchRoute(r)
       }
     }
     backend.onSessionDisconnected = { reason ->
@@ -226,7 +232,7 @@ class CastManager : HybridCastManagerSpec() {
       val r = currentRoute
       val event = CastSessionDiedEvent(receiverId = "", reason = mapSessionEndReason(reason))
       mainHandler.post {
-        for (l in routeListeners.values) l(r)
+        dispatchRoute(r)
         for (l in sessionDiedListeners.values) l(event)
       }
     }
@@ -240,7 +246,7 @@ class CastManager : HybridCastManagerSpec() {
         RuntimeException("Chromecast connect failed: $reason")
       )
       mainHandler.post {
-        for (l in routeListeners.values) l(r)
+        dispatchRoute(r)
         for (l in sessionDiedListeners.values) l(event)
       }
     }
@@ -374,7 +380,7 @@ class CastManager : HybridCastManagerSpec() {
     currentRoute = airplayReceiverToRoute(receiverId)
     val r = currentRoute
     mainHandler.post {
-      for (l in routeListeners.values) l(r)
+      dispatchRoute(r)
     }
   }
 
@@ -512,7 +518,7 @@ class CastManager : HybridCastManagerSpec() {
       reason = mapAirplaySessionEndReason(reason),
     )
     mainHandler.post {
-      for (l in routeListeners.values) l(r)
+      dispatchRoute(r)
       for (l in sessionDiedListeners.values) l(event)
     }
   }
@@ -614,7 +620,7 @@ class CastManager : HybridCastManagerSpec() {
       currentRoute = localFallbackRoute()
       val r = currentRoute
       mainHandler.post {
-        for (l in routeListeners.values) l(r)
+        dispatchRoute(r)
       }
     }
     return Promise.resolved(Unit)
@@ -709,6 +715,33 @@ class CastManager : HybridCastManagerSpec() {
     routeListeners[id] = callback
     callback(currentRoute)
     return { routeListeners.remove(id) }
+  }
+
+  override fun onConnected(callback: (route: CastRoute) -> Unit): () -> Unit {
+    val id = nextListenerId.incrementAndGet()
+    connectedListeners[id] = callback
+    return { connectedListeners.remove(id) }
+  }
+
+  override fun onDisconnected(callback: () -> Unit): () -> Unit {
+    val id = nextListenerId.incrementAndGet()
+    disconnectedListeners[id] = callback
+    return { disconnectedListeners.remove(id) }
+  }
+
+  /**
+   * Fans a route change out to route listeners, then fires
+   * disconnected/connected on remote-session transitions (a switch between
+   * two remote receivers fires both, disconnected first). Main thread only.
+   */
+  private fun dispatchRoute(r: CastRoute) {
+    for (l in routeListeners.values) l(r)
+    val newReceiverId = if (r.castProtocol != CastProtocol.LOCAL) r.receiverId else null
+    val previous = lastConnectedReceiverId
+    if (previous == newReceiverId) return
+    lastConnectedReceiverId = newReceiverId
+    if (previous != null) for (l in disconnectedListeners.values) l()
+    if (newReceiverId != null) for (l in connectedListeners.values) l(r)
   }
 
   override fun onReceiversChange(callback: (receivers: Array<CastReceiver>) -> Unit): () -> Unit {

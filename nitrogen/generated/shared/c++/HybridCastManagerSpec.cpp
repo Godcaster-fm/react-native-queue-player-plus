@@ -34,6 +34,8 @@ namespace margelo::nitro::queueplayer {
       prototype.registerHybridMethod("onReceiversChange", &HybridCastManagerSpec::onReceiversChange);
       prototype.registerHybridMethod("onDiscoveryStateChange", &HybridCastManagerSpec::onDiscoveryStateChange);
       prototype.registerHybridMethod("onSessionDied", &HybridCastManagerSpec::onSessionDied);
+      prototype.registerHybridMethod("onConnected", &HybridCastManagerSpec::onConnected);
+      prototype.registerHybridMethod("onDisconnected", &HybridCastManagerSpec::onDisconnected);
       prototype.registerHybridMethod("onLocalNetworkPermissionChange", &HybridCastManagerSpec::onLocalNetworkPermissionChange);
       prototype.registerHybridMethod("getCurrentAudioRoute", &HybridCastManagerSpec::getCurrentAudioRoute);
       prototype.registerHybridMethod("onAudioRouteChange", &HybridCastManagerSpec::onAudioRouteChange);

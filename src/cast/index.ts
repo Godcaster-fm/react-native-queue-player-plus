@@ -212,6 +212,27 @@ export function addSessionDiedListener(
   return toSubscription(getCastManager().onSessionDied(listener));
 }
 
+/**
+ * Fires when a remote cast session becomes active (or switches to a
+ * different remote receiver). Does not replay on subscribe — check
+ * `isConnected()` for the current state.
+ */
+export function addConnectedListener(
+  listener: (route: CastRoute) => void
+): CastSubscription {
+  return toSubscription(getCastManager().onConnected(listener));
+}
+
+/**
+ * Fires when the active remote cast session ends, whether via
+ * `disconnect()` or unexpected session death. Does not replay on subscribe.
+ */
+export function addDisconnectedListener(
+  listener: () => void
+): CastSubscription {
+  return toSubscription(getCastManager().onDisconnected(listener));
+}
+
 export function addLocalNetworkPermissionListener(
   listener: (event: CastLocalNetworkPermissionEvent) => void
 ): CastSubscription {

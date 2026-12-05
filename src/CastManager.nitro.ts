@@ -190,6 +190,22 @@ export interface CastManager
    */
   onSessionDied(callback: (event: CastSessionDiedEvent) => void): () => void;
 
+  /**
+   * Fires when a remote cast session becomes active (local → remote, or
+   * a switch to a different remote receiver). Receives the now-active
+   * route. Does not replay on subscribe — check `isConnected()` for the
+   * current state.
+   */
+  onConnected(callback: (route: CastRoute) => void): () => void;
+
+  /**
+   * Fires when the active remote cast session ends (remote → local,
+   * whether by `disconnect()` or unexpected session death, or before
+   * `onConnected` when switching to a different remote receiver). Does
+   * not replay on subscribe.
+   */
+  onDisconnected(callback: () => void): () => void;
+
   /** iOS LNA state transitions; Android fires once with `granted` on subscribe. */
   onLocalNetworkPermissionChange(
     callback: (event: CastLocalNetworkPermissionEvent) => void

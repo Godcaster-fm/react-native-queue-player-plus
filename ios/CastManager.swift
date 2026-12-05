@@ -27,6 +27,12 @@ class CastManager: HybridCastManagerSpec {
   private var lnaListeners: [Int64: (CastLocalNetworkPermissionEvent) -> Void] = [:]
   private var audioRouteListeners: [Int64: (AudioRoute) -> Void] = [:]
   private var activeRemoteListeners: [Int64: (CastSessionRemotePlayer?) -> Void] = [:]
+  private var connectedListeners: [Int64: (CastRoute) -> Void] = [:]
+  private var disconnectedListeners: [Int64: () -> Void] = [:]
+  /// Receiver id of the remote route last announced via `onConnected`,
+  /// or nil while local. Drives the connected/disconnected transitions in
+  /// `fireRouteChange`. Guarded by `listenerLock`.
+  private var lastConnectedReceiverId: String?
   private var nextListenerId: Int64 = 0
   private let listenerLock = NSLock()
 
@@ -260,6 +266,32 @@ class CastManager: HybridCastManagerSpec {
     }
   }
 
+  func onConnected(callback: @escaping (_ route: CastRoute) -> Void) throws -> () -> Void {
+    let id = nextId()
+    listenerLock.lock()
+    connectedListeners[id] = callback
+    listenerLock.unlock()
+    return { [weak self] in
+      guard let self = self else { return }
+      self.listenerLock.lock()
+      self.connectedListeners.removeValue(forKey: id)
+      self.listenerLock.unlock()
+    }
+  }
+
+  func onDisconnected(callback: @escaping () -> Void) throws -> () -> Void {
+    let id = nextId()
+    listenerLock.lock()
+    disconnectedListeners[id] = callback
+    listenerLock.unlock()
+    return { [weak self] in
+      guard let self = self else { return }
+      self.listenerLock.lock()
+      self.disconnectedListeners.removeValue(forKey: id)
+      self.listenerLock.unlock()
+    }
+  }
+
   func onReceiversChange(callback: @escaping (_ receivers: [CastReceiver]) -> Void) throws -> () -> Void {
     let id = nextId()
     listenerLock.lock()
@@ -445,11 +477,21 @@ class CastManager: HybridCastManagerSpec {
   }
 
   private func fireRouteChange() {
+    let route = currentRoute
+    let isRemote = route.castProtocol != .local
     listenerLock.lock()
     let listeners = Array(routeListeners.values)
+    let previousReceiverId = lastConnectedReceiverId
+    let newReceiverId: String? = isRemote ? route.receiverId : nil
+    let didDisconnect = previousReceiverId != nil && previousReceiverId != newReceiverId
+    let didConnect = newReceiverId != nil && previousReceiverId != newReceiverId
+    lastConnectedReceiverId = newReceiverId
+    let disconnected = didDisconnect ? Array(disconnectedListeners.values) : []
+    let connected = didConnect ? Array(connectedListeners.values) : []
     listenerLock.unlock()
-    let route = currentRoute
     for l in listeners { l(route) }
+    for l in disconnected { l() }
+    for l in connected { l(route) }
   }
 
   private func fireLNAStateChange(_ state: CastLocalNetworkPermission) {

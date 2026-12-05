@@ -74,6 +74,8 @@ namespace margelo::nitro::queueplayer {
     std::function<void()> onReceiversChange(const std::function<void(const std::vector<CastReceiver>& /* receivers */)>& callback) override;
     std::function<void()> onDiscoveryStateChange(const std::function<void(const CastDiscoveryState& /* state */)>& callback) override;
     std::function<void()> onSessionDied(const std::function<void(const CastSessionDiedEvent& /* event */)>& callback) override;
+    std::function<void()> onConnected(const std::function<void(const CastRoute& /* route */)>& callback) override;
+    std::function<void()> onDisconnected(const std::function<void()>& callback) override;
     std::function<void()> onLocalNetworkPermissionChange(const std::function<void(const CastLocalNetworkPermissionEvent& /* event */)>& callback) override;
     AudioRoute getCurrentAudioRoute() override;
     std::function<void()> onAudioRouteChange(const std::function<void(const AudioRoute& /* route */)>& callback) override;

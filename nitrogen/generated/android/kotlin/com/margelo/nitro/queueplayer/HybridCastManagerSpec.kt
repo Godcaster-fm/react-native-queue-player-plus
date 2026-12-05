@@ -130,6 +130,24 @@ abstract class HybridCastManagerSpec: HybridObject() {
     return Func_void_java(__result)
   }
   
+  abstract fun onConnected(callback: (route: CastRoute) -> Unit): () -> Unit
+  
+  @DoNotStrip
+  @Keep
+  private fun onConnected_cxx(callback: Func_void_CastRoute): Func_void {
+    val __result = onConnected(callback)
+    return Func_void_java(__result)
+  }
+  
+  abstract fun onDisconnected(callback: () -> Unit): () -> Unit
+  
+  @DoNotStrip
+  @Keep
+  private fun onDisconnected_cxx(callback: Func_void): Func_void {
+    val __result = onDisconnected(callback)
+    return Func_void_java(__result)
+  }
+  
   abstract fun onLocalNetworkPermissionChange(callback: (event: CastLocalNetworkPermissionEvent) -> Unit): () -> Unit
   
   @DoNotStrip

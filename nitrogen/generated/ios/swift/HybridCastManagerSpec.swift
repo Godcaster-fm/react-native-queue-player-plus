@@ -33,6 +33,8 @@ public protocol HybridCastManagerSpec_protocol: HybridObject {
   func onReceiversChange(callback: @escaping (_ receivers: [CastReceiver]) -> Void) throws -> () -> Void
   func onDiscoveryStateChange(callback: @escaping (_ state: CastDiscoveryState) -> Void) throws -> () -> Void
   func onSessionDied(callback: @escaping (_ event: CastSessionDiedEvent) -> Void) throws -> () -> Void
+  func onConnected(callback: @escaping (_ route: CastRoute) -> Void) throws -> () -> Void
+  func onDisconnected(callback: @escaping () -> Void) throws -> () -> Void
   func onLocalNetworkPermissionChange(callback: @escaping (_ event: CastLocalNetworkPermissionEvent) -> Void) throws -> () -> Void
   func getCurrentAudioRoute() throws -> AudioRoute
   func onAudioRouteChange(callback: @escaping (_ route: AudioRoute) -> Void) throws -> () -> Void
