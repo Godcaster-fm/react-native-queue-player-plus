@@ -194,6 +194,37 @@ class AirPlayMetadataSyncTest {
   }
 
   @Test
+  fun `in-place metadata update pushes new text and artwork`() {
+    sync.start()
+    idle()
+    assertEquals(1, target.metadata.size)
+
+    // Same window/uid, new display metadata — what `updateMetadata` does
+    // to a playing live stream. Must not need a media-item transition.
+    player.emitMetadataUpdate(
+      trackMediaItem("Now Playing", "Live DJ", "Station", artworkUri = artworkFile())
+    )
+    idle()
+
+    assertEquals(Triple("Now Playing", "Live DJ", "Station"), target.metadata.last())
+    assertTrue("artwork never arrived", awaitTrue { target.artwork.isNotEmpty() })
+  }
+
+  @Test
+  fun `in-place update with unchanged text does not resend text`() {
+    sync.start()
+    idle()
+
+    player.emitMetadataUpdate(
+      trackMediaItem("Everlong", "Foo Fighters", "The Colour and the Shape", artworkUri = artworkFile())
+    )
+    idle()
+
+    assertEquals(1, target.metadata.size)
+    assertTrue("artwork never arrived", awaitTrue { target.artwork.isNotEmpty() })
+  }
+
+  @Test
   fun `start after stop does nothing`() {
     sync.start()
     idle()
@@ -236,16 +267,28 @@ class AirPlayMetadataSyncTest {
 
   /**
    * Player double exposing exactly what the sync reads: the current item's
-   * metadata, position, duration and whether playback is running. Each item
-   * carries its own period uid, so replacing it is delivered as a media-item
-   * transition rather than a timeline change.
+   * metadata, position, duration and whether playback is running. Each
+   * track change mints a new uid, so it is delivered as a media-item
+   * transition; [emitMetadataUpdate] keeps the uid, so it surfaces only as
+   * a metadata change — matching `replaceMediaItem` on the current item.
    */
   private class FakePlayer(looper: Looper) : SimpleBasePlayer(looper) {
     private var item: MediaItem =
       trackMediaItem("Everlong", "Foo Fighters", "The Colour and the Shape")
+    private var uid: Any = Any()
     private var playing = true
 
     fun emitTrackChange(next: MediaItem) {
+      item = next
+      uid = Any()
+      invalidateState()
+    }
+
+    /**
+     * Swaps the current item's metadata while keeping its uid, as
+     * `replaceMediaItem` does for an in-place `updateMetadata`.
+     */
+    fun emitMetadataUpdate(next: MediaItem) {
       item = next
       invalidateState()
     }
@@ -262,7 +305,7 @@ class AirPlayMetadataSyncTest {
         .setPlayWhenReady(playing, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
         .setPlaylist(
           ImmutableList.of(
-            MediaItemData.Builder(item)
+            MediaItemData.Builder(uid)
               .setMediaItem(item)
               .setDurationUs(300_000_000L)
               .build()

@@ -8,6 +8,7 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import kotlinx.coroutines.*
 import java.io.ByteArrayOutputStream
@@ -19,6 +20,9 @@ import java.net.URL
  *
  * - On activation and on every track transition: sends metadata
  *   (title/artist/album) and kicks off an async artwork fetch.
+ * - When the current item's metadata changes in place (`updateMetadata`
+ *   on a live stream, typically driven by ICY/ID3 timed metadata): resends
+ *   whatever text changed and fetches the new artwork.
  * - Every 5 seconds while playing: sends progress (elapsed/duration).
  * - On seek: sends progress immediately.
  * - On stop: cancels all coroutines and removes the player listener.
@@ -53,6 +57,7 @@ internal class AirPlayMetadataSync(
     private var progressJob: Job? = null
     private var artworkJob: Job? = null
     private var lastArtworkUri: String? = null
+    private var lastSentText: Triple<String?, String?, String?>? = null
 
     // Written by start/stop on whichever thread activated or tore the
     // session down; read on the looper and by the progress loop.
@@ -85,6 +90,14 @@ internal class AirPlayMetadataSync(
     private val listener = object : Player.Listener {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             sendCurrentMetadata()
+        }
+
+        // An in-place `replaceMediaItem` on the current item (TrackPlayer's
+        // `updateMetadata`, e.g. a live stream's now-playing artwork swap)
+        // keeps the same window, so it never surfaces as a media-item
+        // transition — only as a metadata change.
+        override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) {
+            sendCurrentMetadata(onlyIfChanged = true)
         }
 
         override fun onPositionDiscontinuity(
@@ -137,18 +150,29 @@ internal class AirPlayMetadataSync(
         Log.i(TAG, "Stopped metadata sync for $targetName")
     }
 
-    private fun sendCurrentMetadata() {
+    /**
+     * Pushes the current item's text + artwork. With [onlyIfChanged] the
+     * text is skipped when identical to the last push — the player also
+     * reports metadata changes for every in-stream ICY/ID3 packet, which
+     * would otherwise spam the receiver with duplicate DMAP updates.
+     * Artwork is always deduped by URI.
+     */
+    private fun sendCurrentMetadata(onlyIfChanged: Boolean = false) {
         if (!started) return
         val meta = player.currentMediaItem?.mediaMetadata ?: return
         val title = meta.title?.toString()
         val artist = meta.artist?.toString()
         val album = meta.albumTitle?.toString()
+        val text = Triple(title, artist, album)
 
-        Log.i(TAG, "$targetName sending metadata: title=$title, artist=$artist, album=$album")
-        target.setMetadata(title, artist, album)
+        if (!onlyIfChanged || text != lastSentText) {
+            lastSentText = text
+            Log.i(TAG, "$targetName sending metadata: title=$title, artist=$artist, album=$album")
+            target.setMetadata(title, artist, album)
 
-        // Send initial progress for the new track
-        sendProgress()
+            // Send initial progress for the new track
+            sendProgress()
+        }
 
         // Fetch and send artwork
         val artUri = meta.artworkUri?.toString()
