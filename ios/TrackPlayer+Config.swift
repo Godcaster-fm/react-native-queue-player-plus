@@ -188,6 +188,8 @@ extension TrackPlayer {
       // documented in TrackPlayer.nitro.ts. A value that is not a number
       // leaves the current rate alone.
       guard !rate.isNaN else { return }
+      // A live track always plays at 1x.
+      if self.isCurrentTrackLive { return }
       let safeRate = Float(max(0.25, min(rate, 32)))
       self.playbackSpeedState = safeRate
       // Apply to the LIVE rate only when the user wants playback (already
@@ -205,6 +207,20 @@ extension TrackPlayer {
       }
     }
   }
+  /// A live track always plays at 1x: when one is current, the speed setting
+  /// goes back to 1 (and stays there for the tracks after it until the
+  /// consumer sets another). Same live-vs-seed split as `setPlaybackSpeed`, so
+  /// the reset never starts a paused player.
+  internal func resetSpeedForLiveTrackIfNeeded() {
+    guard isCurrentTrackLive, playbackSpeedState != 1.0 else { return }
+    playbackSpeedState = 1.0
+    if wantsToPlay || engine?.isPlaying == true {
+      engine?.setPlaybackSpeed(1.0)
+    } else {
+      engine?.seedPlaybackSpeed(1.0)
+    }
+  }
+
   func setPitchCorrectionMode(mode: PitchCorrectionMode) throws -> Promise<Void> {
     return enqueue {
       self.pitchCorrectionModeState = mode

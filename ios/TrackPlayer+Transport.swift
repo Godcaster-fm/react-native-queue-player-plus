@@ -69,6 +69,9 @@ extension TrackPlayer {
           }
         }
       }
+      // Before `wantsToPlay`, so a paused engine is seeded with 1x and
+      // `beginPlayback` starts it there.
+      self.resetSpeedForLiveTrackIfNeeded()
       self.pendingStateChangeReason = self.pendingStateChangeReason ?? .user
       self.wantsToPlay = true
       // An explicit play ends an interruption from the user's side: the

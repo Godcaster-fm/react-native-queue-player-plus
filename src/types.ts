@@ -98,6 +98,8 @@ export interface TrackItem {
    * never prefetched. Seeking (`seekTo`, lock-screen scrubbing, and
    * jump forward / back) is a no-op. Resuming with play after a pause or stop
    * goes to the live edge instead of continuing from where it paused.
+   * `setPlaybackSpeed` is a no-op while a live track is current, and playing
+   * a live track resets the playback speed to 1.
    */
   isLive?: boolean;
 }

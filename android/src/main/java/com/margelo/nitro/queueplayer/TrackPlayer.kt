@@ -2943,6 +2943,8 @@ class TrackPlayer : HybridTrackPlayerSpec(), PlaybackEngineDelegate {
    */
   @VisibleForTesting
   internal fun setPlaybackSpeedInternal(rate: Double) {
+    // A live track always plays at 1x.
+    if (isCurrentTrackLive()) return
     // Clamp to a 0.25 floor: rate=0 produces undefined audio behaviour
     // at the AudioSink (PlaybackParameters(0f, pitch) is unspecified).
     // Cross-platform contract documented in TrackPlayer.nitro.ts.
@@ -2954,6 +2956,18 @@ class TrackPlayer : HybridTrackPlayerSpec(), PlaybackEngineDelegate {
     // alongside the speed (voice/music preserve pitch; none lets it
     // follow rate). At unity rate the resulting params are (1,1).
     engine.setPlaybackSpeed(safeRate)
+  }
+
+  /**
+   * A live track always plays at 1x: when one is current, the speed setting
+   * goes back to 1 (and stays there for the tracks after it until the
+   * consumer sets another).
+   */
+  @MainThread
+  private fun resetSpeedForLiveTrackIfNeeded() {
+    if (!isCurrentTrackLive() || playbackSpeedState == 1.0f) return
+    playbackSpeedState = 1.0f
+    serviceBinder?.engine?.setPlaybackSpeed(1.0f)
   }
 
   override fun setPitchCorrectionMode(mode: PitchCorrectionMode): Promise<Unit> =
@@ -4124,9 +4138,12 @@ class TrackPlayer : HybridTrackPlayerSpec(), PlaybackEngineDelegate {
     }
     if (!p.playWhenReady) {
       if (hasStartedPlaying) livePausedIndex = idx
-    } else if (livePausedIndex == idx) {
-      livePausedIndex = -1
-      engine.seekTo(idx, C.TIME_UNSET)
+    } else {
+      resetSpeedForLiveTrackIfNeeded()
+      if (livePausedIndex == idx) {
+        livePausedIndex = -1
+        engine.seekTo(idx, C.TIME_UNSET)
+      }
     }
   }
 
@@ -4456,6 +4473,7 @@ class TrackPlayer : HybridTrackPlayerSpec(), PlaybackEngineDelegate {
     reportedFailureIndices.retainAll(setOf(currentTrackIndex))
     val track = if (currentTrackIndex in tracks.indices) tracks[currentTrackIndex] else null
     currentTrackSource = classifyTrackSource(track?.url, ::servedFromCache)
+    resetSpeedForLiveTrackIfNeeded()
 
     // Crossfade post-swap echo: fade-start already fired
     // `onCrossfadeBegin` which dispatched the JS-facing track-

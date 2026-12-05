@@ -181,6 +181,19 @@ class TrackPlayerTransportTest {
   }
 
   @Test
+  fun `setPlaybackSpeedInternal is a no-op on a live track`() {
+    player.setQueueInternal(
+      listOf(TrackItem("live", "https://example.com/live", null, null, null, null, null, null, null, null, null, null, isVideo = false, isLive = true))
+    )
+    player.currentTrackIndex = 0
+
+    player.setPlaybackSpeedInternal(1.5)
+
+    assertEquals(1.0, player.getPlaybackSpeed(), 0.001)
+    assertEquals(1.0f, player.player!!.playbackParameters.speed, 0.001f)
+  }
+
+  @Test
   fun `getPlaybackSpeed returns 1_0 when no player is configured`() {
     val fresh = TrackPlayer()
     assertEquals(1.0, fresh.getPlaybackSpeed(), 0.001)
