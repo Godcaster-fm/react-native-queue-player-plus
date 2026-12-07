@@ -84,6 +84,17 @@ export interface TrackItem {
     replayGainAlbumPeak?: number;
     /** Whether this track contains video. Defaults to false when omitted. */
     isVideo?: boolean;
+    /**
+     * Whether this track is a live stream. Defaults to false when omitted.
+     *
+     * A live track is never written to or read from the lookahead cache, and is
+     * never prefetched. Seeking (`seekTo`, lock-screen scrubbing, and
+     * jump forward / back) is a no-op. Resuming with play after a pause or stop
+     * goes to the live edge instead of continuing from where it paused.
+     * `setPlaybackSpeed` is a no-op while a live track is current, and playing
+     * a live track resets the playback speed to 1.
+     */
+    isLive?: boolean;
 }
 /**
  * Result returned by `shuffleQueue()`. The consumer app uses this
@@ -218,6 +229,9 @@ export interface PlayerConfig {
      * - While the receiver plays the URL, the device's player does not render
      *   the audio, so EQ, ReplayGain, crossfade, the visualizer and
      *   end-of-track events may not behave as they do on local output.
+     *
+     * Tracks with `isVideo: true` always use external playback while they are
+     * current, whatever this field says, so the receiver shows the picture.
      *
      * **iOS only.** Android ignores this field. Pinned at `configure()`; a
      * re-`configure()` rebuilds the engine with the new value.

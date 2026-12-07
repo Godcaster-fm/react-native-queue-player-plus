@@ -21,33 +21,67 @@ const HEADLESS_TASK_NAME = 'RNQueuePlayerHeadlessTask';
 let headlessTaskRegistered = false;
 
 /**
- * Register a no-op headless task body so the React Native bridge
- * stays alive long enough for the consumer's `registerPlaybackService`
- * callbacks to wire themselves into the native callback registry.
+ * Data the native `PlaybackService` hands the headless task:
+ * `wakeAction` is the intent action that woke JS, `wakePackage` the
+ * connecting controller (e.g. Android Auto's
+ * `com.google.android.projection.gearhead`) when known.
+ */
+export interface HeadlessTaskData {
+  wakeAction?: string;
+  wakePackage?: string;
+}
+
+export type HeadlessTask = (data: HeadlessTaskData) => Promise<void>;
+
+let headlessTask: HeadlessTask | null = null;
+
+/**
+ * Register the headless task. Runs when this module is first imported
+ * so the task exists by the time React Native starts it: RN starts a
+ * headless task right after the bundle evaluates, and one registered
+ * later (for example after async app startup) is dropped with "No task
+ * registered for key RNQueuePlayerHeadlessTask".
  *
- * `PlaybackService.onHeadlessJsTaskFinish` overrides the base-class
- * `stopSelf` so the foreground service keeps running once the JS
- * task body resolves — the callbacks remain dispatchable for the
- * lifetime of the service. iOS has no equivalent path; this entire
- * function is a no-op there.
+ * The body runs the consumer's task from `setHeadlessTask`, if any.
+ * While it is pending the native service stays alive, so the consumer
+ * can finish booting its services before the idle check runs.
  */
 function ensureHeadlessTaskRegistered(): void {
   if (headlessTaskRegistered) return;
-  if (Platform.OS !== 'android') {
-    headlessTaskRegistered = true;
-    return;
-  }
+  headlessTaskRegistered = true;
+  if (Platform.OS !== 'android') return;
   AppRegistry.registerHeadlessTask(
     HEADLESS_TASK_NAME,
-    () => async () => {
-      // Body intentionally resolves immediately — the bridge is
-      // already alive (the task spawn boots it), and the service-
-      // side callback registry uses it directly. The foreground
-      // service stays up via `onHeadlessJsTaskFinish` keeping
-      // `stopSelf` from running.
+    () => async (data: HeadlessTaskData) => {
+      if (headlessTask) {
+        await headlessTask(data ?? {});
+      }
     }
   );
-  headlessTaskRegistered = true;
+}
+
+ensureHeadlessTaskRegistered();
+
+/**
+ * **Android-only.** Set the body of the headless task the native
+ * `PlaybackService` starts when Android Auto, Wear or Assistant wakes
+ * the app with no React context running. Call it at the top level of
+ * the app's entry file, not after an `await`, so it is in place when
+ * the task starts. Typically it awaits the app's startup so the player
+ * and `registerPlaybackService` are ready:
+ *
+ *     setHeadlessTask(async () => { await initializeApp(); });
+ *
+ * A rejection is logged and swallowed. No-op on iOS.
+ */
+export function setHeadlessTask(task: HeadlessTask): void {
+  headlessTask = async (data) => {
+    try {
+      await task(data);
+    } catch (e) {
+      console.warn('[react-native-queue-player] headless task failed:', e);
+    }
+  };
 }
 
 /**

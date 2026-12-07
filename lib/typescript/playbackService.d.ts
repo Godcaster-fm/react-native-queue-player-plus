@@ -1,5 +1,29 @@
 import type { BrowseItem, MediaSearchRequest, ServiceReadyReason, TrackItem } from './types';
 /**
+ * Data the native `PlaybackService` hands the headless task:
+ * `wakeAction` is the intent action that woke JS, `wakePackage` the
+ * connecting controller (e.g. Android Auto's
+ * `com.google.android.projection.gearhead`) when known.
+ */
+export interface HeadlessTaskData {
+    wakeAction?: string;
+    wakePackage?: string;
+}
+export type HeadlessTask = (data: HeadlessTaskData) => Promise<void>;
+/**
+ * **Android-only.** Set the body of the headless task the native
+ * `PlaybackService` starts when Android Auto, Wear or Assistant wakes
+ * the app with no React context running. Call it at the top level of
+ * the app's entry file, not after an `await`, so it is in place when
+ * the task starts. Typically it awaits the app's startup so the player
+ * and `registerPlaybackService` are ready:
+ *
+ *     setHeadlessTask(async () => { await initializeApp(); });
+ *
+ * A rejection is logged and swallowed. No-op on iOS.
+ */
+export declare function setHeadlessTask(task: HeadlessTask): void;
+/**
  * Handler the consumer registers to service automotive (CarPlay /
  * Android Auto) and voice-assistant requests.
  *

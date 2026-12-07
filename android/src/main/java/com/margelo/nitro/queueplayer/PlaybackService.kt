@@ -1437,40 +1437,23 @@ class PlaybackService : HeadlessJsMediaService() {
     }
     lastSelfWakeAtMs = now
     android.util.Log.i(LOG_TAG, "selfWakeForHeadlessClient($packageName)")
-    val intent = Intent(this, this::class.java).apply {
-      action = ACTION_HEADLESS_WAKE
-      putExtra(EXTRA_WAKE_PACKAGE, packageName)
-    }
-    try {
-      // Plain `startService` rather than the foreground variant —
-      // the wake intent's job is to fire `onStartCommand` so
-      // [getTaskConfig] returns a non-null config + the JS context
-      // boots. Foreground promotion is handled later by Media3's
-      // own notification flow when playback actually begins. Using
-      // `startForegroundService` here would oblige us to call
-      // `startForeground` within ~5 s on Android 14+, but we have
-      // nothing to post yet.
-      startService(intent)
-    } catch (e: IllegalStateException) {
-      // Android 12+ throws when a service start happens off the
-      // privileged window ("Not allowed to start service Intent…:
-      // app is in background"). The service is already alive
-      // (the controller bound to it before this ran), so JS never
-      // wakes + the controller times out. Log so the failure is
-      // visible in the bug report.
+    // Spawn the JS task in-process rather than via `startService`.
+    // The controller has already bound this service, so it is alive;
+    // a self-`startService` from a backgrounded / killed app is
+    // refused on Android 12+ ("app is in background"), which left
+    // Android Auto connected to a service whose JS never booted.
+    val config = buildHeadlessTaskConfig(ACTION_HEADLESS_WAKE, packageName)
+    if (config == null) {
       android.util.Log.w(
         LOG_TAG,
-        "selfWakeForHeadlessClient($packageName) blocked by background-start rules",
-        e
+        "selfWakeForHeadlessClient($packageName) — host is not a ReactApplication"
       )
-    } catch (e: SecurityException) {
-      // OEM-skinned devices occasionally tighten the permission
-      // surface for self-start; same fallback as the IllegalState
-      // case above.
-      android.util.Log.w(
+      return
+    }
+    if (!startTaskOnce(config)) {
+      android.util.Log.i(
         LOG_TAG,
-        "selfWakeForHeadlessClient($packageName) denied by SecurityException",
-        e
+        "selfWakeForHeadlessClient($packageName) — JS task already spawned"
       )
     }
   }
@@ -1494,11 +1477,20 @@ class PlaybackService : HeadlessJsMediaService() {
       )
       return null
     }
+    return buildHeadlessTaskConfig(action, intent.getStringExtra(EXTRA_WAKE_PACKAGE))
+  }
+
+  /** Task config for the consumer's `RNQueuePlayerHeadlessTask`, or
+   *  `null` when the host can't run JS tasks. No timeout: the JS body
+   *  resolves once the consumer's services are up. */
+  private fun buildHeadlessTaskConfig(
+    action: String,
+    packageName: String?
+  ): com.facebook.react.jstasks.HeadlessJsTaskConfig? {
+    if ((application as? com.facebook.react.ReactApplication) == null) return null
     val data = com.facebook.react.bridge.Arguments.createMap().apply {
       putString(EXTRA_WAKE_ACTION, action)
-      intent.getStringExtra(EXTRA_WAKE_PACKAGE)?.let {
-        putString(EXTRA_WAKE_PACKAGE, it)
-      }
+      packageName?.let { putString(EXTRA_WAKE_PACKAGE, it) }
     }
     return com.facebook.react.jstasks.HeadlessJsTaskConfig(
       HEADLESS_TASK_NAME,

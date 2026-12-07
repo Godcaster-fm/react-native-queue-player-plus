@@ -95,9 +95,12 @@ export { getCastManager, getEqualizer, getTrackPlayer, getVisualizer } from './c
 // requests routed in from CarPlay, Android Auto, and voice assistants.
 export {
   registerPlaybackService,
+  setHeadlessTask,
   unregisterPlaybackService,
 } from './playbackService';
 export type {
+  HeadlessTask,
+  HeadlessTaskData,
   PlaybackServiceHandler,
   PlaybackServiceFactory,
 } from './playbackService';

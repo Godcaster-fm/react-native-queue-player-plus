@@ -96,6 +96,21 @@ public abstract class HeadlessJsMediaService :
   }
 
   /**
+   * Spawn [taskConfig] directly, without a round trip through
+   * `startService`, unless a task has already been spawned for this
+   * service instance. Used when a framework controller (Android Auto)
+   * binds the service: Android 12+ refuses a background
+   * `startService`, so the intent route can silently never boot JS.
+   * Returns `true` when a task was spawned.
+   */
+  protected fun startTaskOnce(taskConfig: HeadlessJsTaskConfig): Boolean {
+    if (initialized) return false
+    initialized = true
+    UiThreadUtil.runOnUiThread { startTask(taskConfig) }
+    return true
+  }
+
+  /**
    * Spawn [taskConfig] on the React context — creating one if the
    * host hasn't already. Must be invoked on the UI thread; callers
    * coming from a `BroadcastReceiver` should hop via

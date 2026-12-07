@@ -39,6 +39,7 @@ export declare function stopDiscovery(): Promise<void>;
 export declare function isDiscovering(): boolean;
 export declare function getReceivers(): CastReceiver[];
 export declare function getCurrentRoute(): CastRoute;
+export declare function isConnected(): boolean;
 export declare function connect(receiverId: string, options?: {
     password?: string;
 }): Promise<void>;
@@ -59,6 +60,17 @@ export declare function addRouteListener(listener: (route: CastRoute) => void): 
 export declare function addReceiversListener(listener: (receivers: CastReceiver[]) => void): CastSubscription;
 export declare function addDiscoveryStateListener(listener: (state: CastDiscoveryState) => void): CastSubscription;
 export declare function addSessionDiedListener(listener: (event: CastSessionDiedEvent) => void): CastSubscription;
+/**
+ * Fires when a remote cast session becomes active (or switches to a
+ * different remote receiver). Does not replay on subscribe — check
+ * `isConnected()` for the current state.
+ */
+export declare function addConnectedListener(listener: (route: CastRoute) => void): CastSubscription;
+/**
+ * Fires when the active remote cast session ends, whether via
+ * `disconnect()` or unexpected session death. Does not replay on subscribe.
+ */
+export declare function addDisconnectedListener(listener: () => void): CastSubscription;
 export declare function addLocalNetworkPermissionListener(listener: (event: CastLocalNetworkPermissionEvent) => void): CastSubscription;
 /** Local fallback route. Useful for picker UI before discovery starts. */
 export declare function localRoute(): CastRoute;

@@ -58,6 +58,12 @@ export interface CastManager extends HybridObject<{
      */
     getCurrentRoute(): CastRoute;
     /**
+     * `true` while a remote cast session is connected (the current route's
+     * `castProtocol` is anything other than `'local'` — AirPlay, Chromecast,
+     * etc.). `false` when audio is on the local device.
+     */
+    isConnected(): boolean;
+    /**
      * Establish a session with the receiver identified by `receiverId`.
      * Rejects with code `authFailed` when AirPlay 2 pair-setup is required
      * — consumer prompts the user for a PIN/password and re-calls with
@@ -136,6 +142,20 @@ export interface CastManager extends HybridObject<{
      * `local` by the time this fires; the event is advisory.
      */
     onSessionDied(callback: (event: CastSessionDiedEvent) => void): () => void;
+    /**
+     * Fires when a remote cast session becomes active (local → remote, or
+     * a switch to a different remote receiver). Receives the now-active
+     * route. Does not replay on subscribe — check `isConnected()` for the
+     * current state.
+     */
+    onConnected(callback: (route: CastRoute) => void): () => void;
+    /**
+     * Fires when the active remote cast session ends (remote → local,
+     * whether by `disconnect()` or unexpected session death, or before
+     * `onConnected` when switching to a different remote receiver). Does
+     * not replay on subscribe.
+     */
+    onDisconnected(callback: () => void): () => void;
     /** iOS LNA state transitions; Android fires once with `granted` on subscribe. */
     onLocalNetworkPermissionChange(callback: (event: CastLocalNetworkPermissionEvent) => void): () => void;
     /**
