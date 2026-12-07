@@ -56,8 +56,35 @@ function ensureHeadlessTaskRegistered(): void {
       if (headlessTask) {
         await headlessTask(data ?? {});
       }
+      await holdWhileCarConnected();
     }
   );
+}
+
+/** How often the headless task re-checks the car connection. */
+const CAR_POLL_MS = 5000;
+
+/**
+ * Keep the headless task pending while a car (or other headless
+ * controller) is connected. With no resumed Activity, React Native
+ * only runs JS timers while a headless task is active
+ * (`JavaTimerManager`), so resolving early would freeze every
+ * `setTimeout` / debounce the consumer relies on to push browse data,
+ * restore the queue and so on while Android Auto is in use.
+ */
+async function holdWhileCarConnected(): Promise<void> {
+  const player = getTrackPlayer();
+  while (isCarConnected(player)) {
+    await new Promise<void>((resolve) => setTimeout(resolve, CAR_POLL_MS));
+  }
+}
+
+function isCarConnected(player: ReturnType<typeof getTrackPlayer>): boolean {
+  try {
+    return player.isCarConnected();
+  } catch {
+    return false;
+  }
 }
 
 ensureHeadlessTaskRegistered();

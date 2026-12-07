@@ -186,11 +186,6 @@ class PlaybackService : HeadlessJsMediaService() {
      *  lib's Android sources. */
     private const val LOG_TAG = "QueuePlayer.Service"
 
-    /** Minimum spacing between consecutive `selfWakeForHeadlessClient`
-     *  fires from the same service instance. Defence against
-     *  gearhead's rapid bind/unbind retry loop when its initial
-     *  `onConnect` resolves to a not-supported state. */
-    private const val SELF_WAKE_MIN_INTERVAL_MS = 30_000L
 
     /** Grace window between an idle `onHeadlessJsTaskFinish` and the
      *  actual `stopSelf()`. The JS bundle-load side effects
@@ -202,11 +197,6 @@ class PlaybackService : HeadlessJsMediaService() {
     private const val IDLE_STOP_GRACE_MS = 5_000L
   }
 
-  /** Timestamp of the last actual self-wake fire — used by the
-   *  rate-limiter in [selfWakeForHeadlessClient]. Zero means "never
-   *  fired in this service instance". */
-  @Volatile
-  private var lastSelfWakeAtMs: Long = 0L
 
   /** True when the consumer app's React host has an active context
    *  AND a foregrounded Activity. Used by [selfWakeForHeadlessClient]
@@ -1397,45 +1387,10 @@ class PlaybackService : HeadlessJsMediaService() {
    * action gate prevent re-entrancy.
    */
   internal fun selfWakeForHeadlessClient(packageName: String) {
-    // Skip the wake-intent self-start when the JS bridge is already
-    // alive. The headless-wake path is for the cold-start case where
-    // the OS has bound our service from a backgrounded / killed app
-    // and we need a JS context to dispatch into. Firing startService
-    // while a foreground JS context is running races with the live
-    // React instance and on observed devices (Pixel 6a, Android 14)
-    // tears down the bridge — playback stops, the UI hangs, the
-    // process eventually errors out.
-    //
-    // Detection: read the ReactApplication's current React context
-    // directly. This signals "JS bridge is alive" much earlier than
-    // checking `browseCallbacks.carConnectCallback()` — the bridge
-    // exists hundreds of milliseconds before the consumer's
-    // `registerPlaybackService` call lands. gearhead's first
-    // `onConnect` arrives in that window, so the callback-based
-    // guard misses it (logged as the bind/unbind retry storm).
-    if (hasLiveReactContext()) {
-      android.util.Log.i(
-        LOG_TAG,
-        "selfWakeForHeadlessClient($packageName) skipped — React context already alive"
-      )
-      return
-    }
-    // Defence-in-depth: even if the context guard misses, rate-limit
-    // self-wake to one per 30s. gearhead's retry-on-error loop fires
-    // `onConnect` several times per second when our `onConnect` /
-    // `onGetLibraryRoot` returns the wrong shape; without this gate,
-    // each retry queues another `startService` → JS-task spawn,
-    // amplifying the failure cascade.
-    val now = System.currentTimeMillis()
-    val last = lastSelfWakeAtMs
-    if (last > 0 && now - last < SELF_WAKE_MIN_INTERVAL_MS) {
-      android.util.Log.i(
-        LOG_TAG,
-        "selfWakeForHeadlessClient($packageName) rate-limited (${now - last}ms since last)"
-      )
-      return
-    }
-    lastSelfWakeAtMs = now
+    // Runs even when a React context is alive: without a resumed
+    // Activity, React Native pauses JS timers unless a headless task is
+    // active, so a backgrounded app needs the task too. The JS side
+    // holds the task open while the car stays connected.
     android.util.Log.i(LOG_TAG, "selfWakeForHeadlessClient($packageName)")
     // Spawn the JS task in-process rather than via `startService`.
     // The controller has already bound this service, so it is alive;
@@ -1450,11 +1405,13 @@ class PlaybackService : HeadlessJsMediaService() {
       )
       return
     }
-    if (!startTaskOnce(config)) {
-      android.util.Log.i(
-        LOG_TAG,
-        "selfWakeForHeadlessClient($packageName) — JS task already spawned"
-      )
+    com.facebook.react.bridge.UiThreadUtil.runOnUiThread {
+      if (!startTaskIfIdle(config)) {
+        android.util.Log.i(
+          LOG_TAG,
+          "selfWakeForHeadlessClient($packageName) — JS task already running"
+        )
+      }
     }
   }
 

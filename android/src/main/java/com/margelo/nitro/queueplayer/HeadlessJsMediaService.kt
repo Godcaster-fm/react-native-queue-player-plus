@@ -95,18 +95,24 @@ public abstract class HeadlessJsMediaService :
     return super.onBind(intent)
   }
 
+  /** True between [startTaskIfIdle] scheduling a spawn and the task
+   *  id landing in [activeTasks]. Main thread only. */
+  private var spawnPending = false
+
   /**
    * Spawn [taskConfig] directly, without a round trip through
-   * `startService`, unless a task has already been spawned for this
-   * service instance. Used when a framework controller (Android Auto)
-   * binds the service: Android 12+ refuses a background
-   * `startService`, so the intent route can silently never boot JS.
-   * Returns `true` when a task was spawned.
+   * `startService`, unless a task is already running or being spawned.
+   * Used when a framework controller (Android Auto) binds the service:
+   * Android 12+ refuses a background `startService`, so the intent
+   * route can silently never boot JS. Returns `true` when a task was
+   * scheduled.
    */
-  protected fun startTaskOnce(taskConfig: HeadlessJsTaskConfig): Boolean {
-    if (initialized) return false
+  protected fun startTaskIfIdle(taskConfig: HeadlessJsTaskConfig): Boolean {
+    UiThreadUtil.assertOnUiThread()
+    if (spawnPending || activeTasks.isNotEmpty()) return false
+    spawnPending = true
     initialized = true
-    UiThreadUtil.runOnUiThread { startTask(taskConfig) }
+    startTask(taskConfig)
     return true
   }
 
@@ -132,6 +138,7 @@ public abstract class HeadlessJsMediaService :
     UiThreadUtil.runOnUiThread {
       val taskId = headlessJsTaskContext.startTask(taskConfig)
       activeTasks.add(taskId)
+      spawnPending = false
     }
   }
 
