@@ -49,21 +49,28 @@ final class RemoteCommands {
 
   @MainActor
   private func setSkipCapabilityOnMain(canSkipNext: Bool, canSkipPrevious: Bool) {
-    // Only greys out the next/previous-TRACK buttons. In `.interval` mode the
-    // lock-screen shows skip-forward/back, which always work (seek within the
-    // current track), so queue-boundary capability doesn't apply.
-    guard installed, skipMode == .track else { return }
-    let center = MPRemoteCommandCenter.shared()
+    // Only greys out the next/previous-TRACK buttons, in both modes. The
+    // `.interval` skip-forward/back commands always work (seek within the
+    // current track), so queue-boundary capability doesn't apply to them.
+    // Cached so a mode switch or install re-applies the latest capability.
+    self.canSkipNext = canSkipNext
+    self.canSkipPrevious = canSkipPrevious
+    guard installed else { return }
+    applyTrackCapability(MPRemoteCommandCenter.shared())
+  }
+
+  private func applyTrackCapability(_ center: MPRemoteCommandCenter) {
     center.nextTrackCommand.isEnabled = canSkipNext
     center.previousTrackCommand.isEnabled = canSkipPrevious
   }
 
   /// Choose track-skip vs interval-skip for the lock-screen / control-center
-  /// skip slots, and set the jump intervals (seconds). The two modes are
-  /// mutually exclusive: `.track` enables next/previous-track, `.interval`
-  /// enables skip-forward/back by the configured seconds. Re-applies live so a
-  /// consumer can toggle at runtime. The lib only owns the skip-interval
-  /// commands while in `.interval` mode.
+  /// skip slots, and set the jump intervals (seconds). `.track` enables
+  /// next/previous-track; `.interval` enables skip-forward/back by the
+  /// configured seconds and additionally keeps next/previous-track enabled
+  /// when the queue allows it. Re-applies live so a consumer can toggle at
+  /// runtime. The lib only owns the skip-interval commands while in
+  /// `.interval` mode.
   func setRemoteControls(mode: RemoteSkipMode, forwardInterval: Double, backwardInterval: Double) {
     RemoteCommands.onMain {
       self.setRemoteControlsOnMain(
@@ -108,15 +115,13 @@ final class RemoteCommands {
       }
       center.skipForwardCommand.isEnabled = true
       center.skipBackwardCommand.isEnabled = true
-      center.nextTrackCommand.isEnabled = false
-      center.previousTrackCommand.isEnabled = false
     case .track:
-      // Release the skip-interval commands (only if we owned them) and restore
-      // next/previous-track. Actual grey-out follows via `setSkipCapability`.
+      // Release the skip-interval commands (only if we owned them).
       releaseSkipCommands(center)
-      center.nextTrackCommand.isEnabled = true
-      center.previousTrackCommand.isEnabled = true
     }
+    // Next/previous-track stay available in both modes, greyed out at a queue
+    // boundary per the latest `setSkipCapability`.
+    applyTrackCapability(center)
   }
 
   /// Remove our skip-interval targets and disable those commands — but only the
@@ -196,7 +201,7 @@ final class RemoteCommands {
 
     // Reconcile the skip slots to the current mode. `.track` (default) enables
     // next/previous-track and leaves skipForward/skipBackward untouched;
-    // `.interval` owns + enables skipForward/skipBackward and disables next/prev.
+    // `.interval` also owns + enables skipForward/skipBackward.
     applySkipMode()
   }
 
@@ -268,6 +273,10 @@ final class RemoteCommands {
   private var skipBackwardTarget: Any?
 
   private var skipMode: RemoteSkipMode = .track
+  // Latest queue skip capability. Defaults to enabled so the buttons show
+  // until the first `setSkipCapability` lands (matches the prior behavior).
+  private var canSkipNext = true
+  private var canSkipPrevious = true
   private var forwardInterval: Double = 15
   private var backwardInterval: Double = 15
 }

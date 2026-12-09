@@ -72,7 +72,7 @@ class MediaButtonPreferencesTest {
   }
 
   @Test
-  fun `interval mode supplies skip-back plus skip-forward and leaves play-pause to Media3`() {
+  fun `interval mode supplies skip-back plus skip-forward plus previous and next and leaves play-pause to Media3`() {
     service.applyRemoteControls(RemoteSkipMode.INTERVAL, 15_000L, 10_000L)
     val prefs = session.mediaButtonPreferences
     assertNoLibPlayPause(prefs)
@@ -83,6 +83,20 @@ class MediaButtonPreferencesTest {
     assertTrue(
       "skip-forward occupies the forward slot",
       prefs.any { it.slots.contains(CommandButton.SLOT_FORWARD) },
+    )
+    assertTrue(
+      "previous-track rides in the secondary back slot",
+      prefs.any {
+        it.playerCommand == Player.COMMAND_SEEK_TO_PREVIOUS &&
+          it.slots.contains(CommandButton.SLOT_BACK_SECONDARY)
+      },
+    )
+    assertTrue(
+      "next-track rides in the secondary forward slot",
+      prefs.any {
+        it.playerCommand == Player.COMMAND_SEEK_TO_NEXT &&
+          it.slots.contains(CommandButton.SLOT_FORWARD_SECONDARY)
+      },
     )
   }
 

@@ -502,7 +502,9 @@ export type SkipToPreviousBehavior = 'previous' | 'restart-or-previous';
 /**
  * How the lock-screen / notification skip controls behave: skip between queue
  * tracks (`'track'`) or jump forward/back within the current track by a fixed
- * interval (`'interval'`).
+ * interval (`'interval'`). In `'interval'` mode the next / previous-track
+ * controls are also offered when the queue allows a skip (see
+ * `SkipCapability`); how many buttons a surface shows is up to the OS.
  */
 export type RemoteSkipMode = 'track' | 'interval';
 

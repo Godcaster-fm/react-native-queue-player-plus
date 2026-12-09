@@ -137,6 +137,49 @@ final class RemoteCommandsTests: XCTestCase {
     XCTAssertEqual(center.previousTrackCommand.isEnabled, priorPrev)
   }
 
+  // MARK: - interval mode
+
+  func testIntervalModeKeepsTrackCommandsAlongsideSkipInterval() {
+    let center = MPRemoteCommandCenter.shared()
+    commands.install()
+    commands.setRemoteControls(mode: .interval, forwardInterval: 30, backwardInterval: 10)
+    drainMain()
+    XCTAssertTrue(center.skipForwardCommand.isEnabled)
+    XCTAssertTrue(center.skipBackwardCommand.isEnabled)
+    XCTAssertTrue(center.nextTrackCommand.isEnabled)
+    XCTAssertTrue(center.previousTrackCommand.isEnabled)
+  }
+
+  func testIntervalModeTrackCommandsFollowSkipCapability() {
+    let center = MPRemoteCommandCenter.shared()
+    commands.install()
+    commands.setRemoteControls(mode: .interval, forwardInterval: 30, backwardInterval: 10)
+    commands.setSkipCapability(canSkipNext: true, canSkipPrevious: false)
+    drainMain()
+    XCTAssertTrue(center.nextTrackCommand.isEnabled)
+    XCTAssertFalse(center.previousTrackCommand.isEnabled)
+    XCTAssertTrue(center.skipForwardCommand.isEnabled, "interval skips ignore queue bounds")
+    XCTAssertTrue(center.skipBackwardCommand.isEnabled, "interval skips ignore queue bounds")
+  }
+
+  func testModeSwitchReappliesLatestSkipCapability() {
+    let center = MPRemoteCommandCenter.shared()
+    commands.setSkipCapability(canSkipNext: false, canSkipPrevious: true)
+    commands.install()
+    drainMain()
+    XCTAssertFalse(center.nextTrackCommand.isEnabled)
+    XCTAssertTrue(center.previousTrackCommand.isEnabled)
+    commands.setRemoteControls(mode: .interval, forwardInterval: 15, backwardInterval: 15)
+    drainMain()
+    XCTAssertFalse(center.nextTrackCommand.isEnabled)
+    XCTAssertTrue(center.previousTrackCommand.isEnabled)
+    commands.setRemoteControls(mode: .track, forwardInterval: 15, backwardInterval: 15)
+    drainMain()
+    XCTAssertFalse(center.nextTrackCommand.isEnabled)
+    XCTAssertTrue(center.previousTrackCommand.isEnabled)
+    XCTAssertFalse(center.skipForwardCommand.isEnabled)
+  }
+
   // MARK: - Helpers
 
   /// Reset the seven lib-owned commands on the process-global

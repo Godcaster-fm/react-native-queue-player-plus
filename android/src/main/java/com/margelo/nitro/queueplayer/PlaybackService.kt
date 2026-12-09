@@ -785,10 +785,20 @@ class PlaybackService : HeadlessJsMediaService() {
    * when the session reports a known duration.
    */
   private fun buildMediaButtonPreferences(): List<CommandButton> {
-    // In `interval` mode the back/forward slots jump within the current track
-    // (COMMAND_SEEK_BACK / COMMAND_SEEK_FORWARD, honored by
-    // [SessionCommandForwardingPlayer] with the runtime interval); in `track`
-    // mode they are previous/next-track.
+    // In `interval` mode the primary back/forward slots jump within the
+    // current track (COMMAND_SEEK_BACK / COMMAND_SEEK_FORWARD, honored by
+    // [SessionCommandForwardingPlayer] with the runtime interval), and
+    // previous/next-track ride in the secondary slots. Those track buttons
+    // follow the skip capability: [playerCommandsFor] drops
+    // COMMAND_SEEK_TO_PREVIOUS / _NEXT at a queue boundary, and Media3 disables
+    // (and surfaces omit) a button whose player command is unavailable. In
+    // `track` mode the primary slots are previous/next-track.
+    val previous = CommandButton.Builder(CommandButton.ICON_PREVIOUS)
+      .setPlayerCommand(Player.COMMAND_SEEK_TO_PREVIOUS)
+      .setDisplayName(getString(R.string.rnqp_action_previous))
+    val next = CommandButton.Builder(CommandButton.ICON_NEXT)
+      .setPlayerCommand(Player.COMMAND_SEEK_TO_NEXT)
+      .setDisplayName(getString(R.string.rnqp_action_next))
     return when (remoteSkipMode) {
       RemoteSkipMode.INTERVAL -> listOf(
         CommandButton.Builder(CommandButton.ICON_SKIP_BACK)
@@ -801,18 +811,12 @@ class PlaybackService : HeadlessJsMediaService() {
           .setSlots(CommandButton.SLOT_FORWARD)
           .setDisplayName(getString(R.string.rnqp_action_jump_forward))
           .build(),
+        previous.setSlots(CommandButton.SLOT_BACK_SECONDARY, CommandButton.SLOT_OVERFLOW).build(),
+        next.setSlots(CommandButton.SLOT_FORWARD_SECONDARY, CommandButton.SLOT_OVERFLOW).build(),
       )
       RemoteSkipMode.TRACK -> listOf(
-        CommandButton.Builder(CommandButton.ICON_PREVIOUS)
-          .setPlayerCommand(Player.COMMAND_SEEK_TO_PREVIOUS)
-          .setSlots(CommandButton.SLOT_BACK)
-          .setDisplayName(getString(R.string.rnqp_action_previous))
-          .build(),
-        CommandButton.Builder(CommandButton.ICON_NEXT)
-          .setPlayerCommand(Player.COMMAND_SEEK_TO_NEXT)
-          .setSlots(CommandButton.SLOT_FORWARD)
-          .setDisplayName(getString(R.string.rnqp_action_next))
-          .build(),
+        previous.setSlots(CommandButton.SLOT_BACK).build(),
+        next.setSlots(CommandButton.SLOT_FORWARD).build(),
       )
     }
   }
