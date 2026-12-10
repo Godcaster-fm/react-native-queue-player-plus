@@ -1,6 +1,7 @@
 package com.margelo.nitro.queueplayer.cast.chromecast
 
 import com.google.android.gms.cast.MediaError
+import com.google.android.gms.cast.MediaQueueItem
 import com.google.android.gms.cast.MediaStatus
 import com.google.android.gms.cast.framework.media.RemoteMediaClient
 import com.margelo.nitro.queueplayer.cast.RemoteEndReason
@@ -25,6 +26,9 @@ internal class RemoteMediaCallbacks(
   private val emitMediaError: (RemoteMediaError) -> Unit,
 ) {
   @Volatile
+  private var lastItemId: Int = MediaQueueItem.INVALID_ITEM_ID
+
+  @Volatile
   private var lastIdleReasonEmitted: Int = MediaStatus.IDLE_REASON_NONE
 
   private val statusCallback = object : RemoteMediaClient.Callback() {
@@ -34,6 +38,19 @@ internal class RemoteMediaCallbacks(
         onStateChanged(RemotePlaybackState.IDLE)
         return
       }
+      // New queue item: drop the previous item's position + duration so
+      // progress reads don't report (and consumers don't persist) the old
+      // track's playhead against the new track before the first tick.
+      val itemId = status.currentItemId
+      if (itemId != lastItemId) {
+        val first = lastItemId == MediaQueueItem.INVALID_ITEM_ID
+        lastItemId = itemId
+        if (!first) {
+          onPositionChanged(0L)
+          onDurationChanged(status.mediaInfo?.streamDuration?.takeIf { it > 0 } ?: 0L)
+        }
+      }
+
       val mapped = mapState(status)
       onStateChanged(mapped)
 
