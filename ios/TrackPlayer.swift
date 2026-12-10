@@ -630,6 +630,9 @@ class TrackPlayer: HybridTrackPlayerSpec {
   // is tight. We re-arm on setQueue/clear because a fresh queue's
   // first track needs the same initial-buffer leniency.
   internal var currentItemObserver: NSKeyValueObservation?
+  /// `isExternalPlaybackActive` on the gapless player — see
+  /// `handleExternalPlaybackActiveChange`.
+  internal var externalPlaybackObserver: NSKeyValueObservation?
   internal var currentItemStatusObserver: NSKeyValueObservation?
   // Duration can resolve a beat AFTER `.status` reaches `.readyToPlay`; observe
   // it so the lock-screen duration lands even in that race.

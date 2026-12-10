@@ -163,6 +163,11 @@ extension TrackPlayer {
     }
     // Only write on change: each write can renegotiate the AirPlay route.
     for player in players where player.allowsExternalPlayback != allowed {
+      #if DEBUG
+      NSLog(
+        "[RNQP-AIRPLAY] allowsExternalPlayback -> \(allowed) idx=\(currentTrackIndex) "
+          + "waits=\(player.automaticallyWaitsToMinimizeStalling) active=\(player.isExternalPlaybackActive)")
+      #endif
       player.allowsExternalPlayback = allowed
     }
   }

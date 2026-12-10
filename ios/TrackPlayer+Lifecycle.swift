@@ -689,6 +689,12 @@ extension TrackPlayer {
         self.handleCurrentItemDidChange()
       }
     }
+    externalPlaybackObserver = player.observe(
+      \.isExternalPlaybackActive, options: [.new]
+    ) { [weak self] player, _ in
+      guard let self else { return }
+      self.playerQueue.async { self.handleExternalPlaybackActiveChange(player) }
+    }
     // Bootstrap to replicate what `.initial` would have delivered. The async
     // hop matches the `.new` callback body's dispatch shape so a fresh-install
     // cur-item is observed identically to a subsequent transition.
@@ -823,6 +829,11 @@ extension TrackPlayer {
     case .readyToPlay:
       // Not under AirPlay external playback: there the receiver buffers on its
       // own and needs stall-waiting on to resume after a seek or rebuffer.
+      #if DEBUG
+      NSLog(
+        "[RNQP-AIRPLAY] readyToPlay idx=\(self.currentTrackIndex) armed=\(self.gaplessFlipArmed) "
+          + "external=\(self.player?.isExternalPlaybackActive ?? false)")
+      #endif
       if self.gaplessFlipArmed, let player = self.player, !player.isExternalPlaybackActive {
         player.automaticallyWaitsToMinimizeStalling = false
         self.gaplessFlipArmed = false
@@ -1048,7 +1059,44 @@ extension TrackPlayer {
     currentItemStatusObserver = nil
     currentItemDurationObserver?.invalidate()
     currentItemDurationObserver = nil
+    externalPlaybackObserver?.invalidate()
+    externalPlaybackObserver = nil
     tearDownBufferObservers()
+  }
+
+  /// AirPlay external playback started or stopped on the gapless player.
+  ///
+  /// Under external playback the receiver fetches and buffers the media itself
+  /// and needs stall-waiting ON: with it off (the gapless flip) nothing
+  /// restarts the receiver once it has buffered, and it sits loading. The
+  /// `.readyToPlay` flip already skips an item that is external when it gets
+  /// ready, but external playback usually starts *after* that: on an
+  /// audio -> video track change the video item is seated and flipped while
+  /// still local, and only then does `refreshExternalPlaybackPolicy` allow
+  /// external playback for it. So re-assert waiting whenever it goes active,
+  /// and kick a start the stranded receiver would otherwise never make.
+  /// When it goes inactive, restore the flip for a ready local item.
+  internal func handleExternalPlaybackActiveChange(_ player: AVQueuePlayer) {
+    guard self.player === player else { return }
+    let active = player.isExternalPlaybackActive
+    #if DEBUG
+    NSLog(
+      "[RNQP-AIRPLAY] external active=\(active) waits=\(player.automaticallyWaitsToMinimizeStalling) "
+        + "tcs=\(player.timeControlStatus.rawValue) itemStatus=\(player.currentItem?.status.rawValue ?? -1) "
+        + "wantsToPlay=\(self.wantsToPlay)")
+    #endif
+    if active {
+      self.gaplessFlipArmed = true
+      player.automaticallyWaitsToMinimizeStalling = true
+      if self.wantsToPlay, !self.isInterrupted, !self.reachedQueueEnd,
+         self.reportedFailureOnCurrentTrack == nil, player.currentItem != nil,
+         player.timeControlStatus != .playing {
+        self.beginPlayback()
+      }
+    } else if self.gaplessFlipArmed, player.currentItem?.status == .readyToPlay {
+      player.automaticallyWaitsToMinimizeStalling = false
+      self.gaplessFlipArmed = false
+    }
   }
 
   /// Re-arm the initial-buffer leniency: the next `.readyToPlay`
