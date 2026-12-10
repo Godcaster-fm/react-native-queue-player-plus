@@ -42,6 +42,23 @@ final class ChromecastSession: NSObject, CastSessionRemotePlayer {
 
   private var _hasReportedState = false
 
+  /// Whether the user wants the receiver playing — the cast analogue of the
+  /// local engine's `wantsToPlay`. Set by sender transport (`load`, `play`,
+  /// `pause`, `stop`) and by receiver-originated play/pause (TV remote).
+  ///
+  /// Seeks carry it as an explicit resume state: a SEEK with no resume state
+  /// that lands while the receiver is still loading a newly-advanced item
+  /// leaves Google TV receivers PAUSED (the media element is paused mid-load,
+  /// so "unchanged" resolves to paused). Consumers restore a saved position
+  /// right after a track change, so without this every track with saved
+  /// progress stopped on arrival. Mirrors Android's `ChromecastSession.kt`.
+  private var _playIntent = false
+
+  private var playIntent: Bool {
+    get { stateLock.lock(); defer { stateLock.unlock() }; return _playIntent }
+    set { stateLock.lock(); _playIntent = newValue; stateLock.unlock() }
+  }
+
   var lastState: RemotePlaybackStateKind {
     stateLock.lock(); defer { stateLock.unlock() }
     return _lastState
@@ -152,7 +169,32 @@ final class ChromecastSession: NSObject, CastSessionRemotePlayer {
     let previous = _lastState
     _lastState = s
     if s != .idle { _hasReportedState = true }
+    // Adopt receiver-side intent only from unambiguous transitions: PLAYING
+    // means it is playing; PLAYING -> PAUSED with no sender request in between
+    // (a request flips state to LOADING first) is a pause from the receiver's
+    // own controls. A PAUSED reached from LOADING/BUFFERING is a load/seek
+    // side effect, not a user choice.
+    var resume = false
+    if s == .playing {
+      _playIntent = true
+    } else if previous == .playing && s == .paused {
+      _playIntent = false
+    } else if _playIntent && s == .paused && (previous == .loading || previous == .buffering) {
+      // An item settled paused while playback is wanted. The receiver starts
+      // each item per its own `autoplay` flag, and the start item of a paused
+      // handoff `load` carries `autoplay=false` for the rest of the session —
+      // so every auto-advance onto it stopped. Re-assert play.
+      resume = true
+    }
     stateLock.unlock()
+    if resume {
+      NSLog("[ChromecastSession] item settled paused while playback is wanted; resuming")
+      // Posted: we're inside the SDK status callback, and play() re-enters it.
+      DispatchQueue.main.async { [weak self] in
+        guard let self, !self.closed, self.playIntent else { return }
+        self.play()
+      }
+    }
     #if DEBUG
     if previous != s {
       NSLog("[ChromecastSession] receiver state \(previous) -> \(s)")
@@ -333,6 +375,7 @@ final class ChromecastSession: NSObject, CastSessionRemotePlayer {
   /// after the app sat suspended may find its listener reclaimed. A session
   /// that loaded nothing holds no server, and plays straight away.
   func play() {
+    playIntent = true
     runOnMain { [weak self] in self?.playAfterServerCheck() }
   }
 
@@ -360,9 +403,13 @@ final class ChromecastSession: NSObject, CastSessionRemotePlayer {
     }
   }
   func pause() {
+    playIntent = false
     fireRemote("pause", requires: kGCKMediaCommandPause, supersedesPlay: true) { $0.pause() }
   }
-  func stop() { fireRemote("stop", supersedesPlay: true) { $0.stop() } }
+  func stop() {
+    playIntent = false
+    fireRemote("stop", supersedesPlay: true) { $0.stop() }
+  }
   func queueNext() { fireRemote("queueNext", requires: kGCKMediaCommandQueueNext) { $0.queueNextItem() } }
   func queuePrev() {
     fireRemote("queuePrev", requires: kGCKMediaCommandQueuePrevious) { $0.queuePreviousItem() }
@@ -406,7 +453,8 @@ final class ChromecastSession: NSObject, CastSessionRemotePlayer {
       }
       let opts = GCKMediaSeekOptions()
       opts.interval = TimeInterval(positionMs) / 1000.0
-      opts.resumeState = .unchanged
+      // Explicit resume state when playback is wanted — see `playIntent`.
+      opts.resumeState = self.playIntent ? .play : .unchanged
       let request = client.seek(with: opts)
       let delegate = SeekCompletionDelegate(positionMs: positionMs, owner: self)
       self.retain(delegate)
@@ -428,7 +476,7 @@ final class ChromecastSession: NSObject, CastSessionRemotePlayer {
       let opts = GCKMediaSeekOptions()
       opts.interval = TimeInterval(deltaMs) / 1000.0
       opts.relative = true
-      opts.resumeState = .unchanged
+      opts.resumeState = self.playIntent ? .play : .unchanged
       let request = client.seek(with: opts)
       // Report the resolved target for the completion listener: current
       // receiver position + delta, clamped to [0, duration].
@@ -487,6 +535,7 @@ final class ChromecastSession: NSObject, CastSessionRemotePlayer {
       return builder.build()
     }
 
+    playIntent = playWhenReady
     updateState(.loading)
 
     let startTimeS = TimeInterval(startPositionMs) / 1000.0

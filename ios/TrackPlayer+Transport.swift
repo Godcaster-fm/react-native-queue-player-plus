@@ -284,8 +284,12 @@ extension TrackPlayer {
         // the seek triggers (e.g. playable → buffering on a long jump)
         // gets the correct origin. Matches the play / pause / stop pattern.
         self.pendingStateChangeReason = self.pendingStateChangeReason ?? .user
-        let shouldResumeVideo = self.tracks[safe: self.currentTrackIndex]?.isVideo == true
-          && self.wantsToPlay && !self.isInterrupted
+        // Audio as well as video: consumers restore a saved position right
+        // after a track change, and on an auto-advance that seek lands in a
+        // barely-buffered item. With the gapless flip (stall-waiting off) the
+        // player then sits paused and no `playbackStalled` arrives to arm the
+        // stall recovery, so every track with saved progress stopped on arrival.
+        let shouldResume = self.wantsToPlay && !self.isInterrupted
         // Under AirPlay external playback the receiver fetches and decodes the
         // media itself. A frame-exact seek forces it to decode forward from the
         // previous keyframe, and with stall-waiting off (the gapless flip)
@@ -308,10 +312,10 @@ extension TrackPlayer {
           // interrupted, and the capture is released with it.
           _ = player
           self.playerQueue.async {
-            // An unbuffered video seek can leave the gapless player paused.
+            // An unbuffered seek can leave the gapless player paused.
             // Recheck intent and item identity because transport commands can
             // run while AVFoundation is seeking.
-            if finished, shouldResumeVideo, self.wantsToPlay, !self.isInterrupted,
+            if finished, shouldResume, self.wantsToPlay, !self.isInterrupted,
                !self.reachedQueueEnd, self.player === player, player.currentItem === item,
                item.status != .failed,
                player.timeControlStatus == .paused
