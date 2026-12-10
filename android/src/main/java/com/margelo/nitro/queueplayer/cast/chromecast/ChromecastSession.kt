@@ -144,6 +144,17 @@ internal class ChromecastSession(
       // is a load/seek side effect, not a user choice.
       if (next == RemotePlaybackState.PLAYING) playIntent = true
       else if (prev == RemotePlaybackState.PLAYING && next == RemotePlaybackState.PAUSED) playIntent = false
+      else if (playIntent && next == RemotePlaybackState.PAUSED &&
+        (prev == RemotePlaybackState.LOADING || prev == RemotePlaybackState.BUFFERING)
+      ) {
+        // An item settled paused while playback is wanted. The receiver starts
+        // each item per its own `autoplay` flag, and the start item of a paused
+        // handoff [load] carries `autoplay=false` for the rest of the session —
+        // so every skip or auto-advance onto it stopped. Re-assert play.
+        // Posted: we're inside the SDK status callback, and play() re-enters it.
+        Log.i(TAG, "item settled paused while playback is wanted; resuming")
+        mainHandler.post { if (!closed && playIntent) play() }
+      }
       _state.value = next
     },
     onPositionChanged = { _positionMs.value = it },
@@ -317,33 +328,11 @@ internal class ChromecastSession(
   }
 
   override fun queueNext() {
-    fireRemote(
-      "queueNext",
-      requires = MediaStatus.COMMAND_QUEUE_NEXT,
-      onSuccess = ::resumeIfIntended,
-    ) { it.queueNext(null) }
+    fireRemote("queueNext", requires = MediaStatus.COMMAND_QUEUE_NEXT) { it.queueNext(null) }
   }
 
   override fun queuePrev() {
-    fireRemote(
-      "queuePrev",
-      requires = MediaStatus.COMMAND_QUEUE_PREVIOUS,
-      onSuccess = ::resumeIfIntended,
-    ) { it.queuePrev(null) }
-  }
-
-  /**
-   * After a queue jump lands, re-assert play when the user wants playback.
-   * The receiver starts a jumped-to item per that item's `autoplay` flag, and
-   * the start item of a paused handoff [load] was queued with `autoplay=false`
-   * — jumping back to it later would otherwise sit paused.
-   */
-  private fun resumeIfIntended(client: RemoteMediaClient) {
-    if (!playIntent) return
-    if (client.mediaStatus?.playerState == MediaStatus.PLAYER_STATE_PAUSED) {
-      if (BuildConfig.DEBUG) Log.d(TAG, "jumped item landed paused; resuming")
-      runCatching { client.play() }.onFailure { Log.w(TAG, "resume after jump failed", it) }
-    }
+    fireRemote("queuePrev", requires = MediaStatus.COMMAND_QUEUE_PREVIOUS) { it.queuePrev(null) }
   }
 
   override fun skipToQueueIndex(index: Int) {
@@ -352,7 +341,7 @@ internal class ChromecastSession(
     // queue (`MediaQueue`) — the same source of truth used to read the
     // current index back. `INVALID_ITEM_ID` means the queue model hasn't
     // synced that slot yet; skip rather than jump blind.
-    fireRemote("skipToQueueIndex", onSuccess = ::resumeIfIntended) { client ->
+    fireRemote("skipToQueueIndex") { client ->
       val itemId = receiverItemIdAtIndex(index)
       if (itemId == MediaQueueItem.INVALID_ITEM_ID) null
       else client.queueJumpToItem(itemId, null)
@@ -521,7 +510,6 @@ internal class ChromecastSession(
   private fun fireRemote(
     label: String,
     requires: Long? = null,
-    onSuccess: ((RemoteMediaClient) -> Unit)? = null,
     block: (RemoteMediaClient) -> PendingResult<RemoteMediaClient.MediaChannelResult>?,
   ) {
     if (closed) return
@@ -562,8 +550,6 @@ internal class ChromecastSession(
             TAG,
             "$label failed: ${result.status.statusCode} ${result.status.statusMessage}",
           )
-        } else if (onSuccess != null) {
-          onSuccess(client)
         }
       }
     }
