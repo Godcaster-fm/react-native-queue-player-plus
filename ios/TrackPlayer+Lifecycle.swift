@@ -732,6 +732,20 @@ extension TrackPlayer {
       return
     }
 
+    // Initial-buffer leniency for every freshly seated item, not only the first
+    // of a queue — mirroring the crossfade engine's leading leg. The flip is
+    // otherwise re-armed only by setQueue / rebuild / forward skip, so an item
+    // reached by natural auto-advance inherits stall-waiting OFF. That is right
+    // for a preloaded item (it is already `.readyToPlay` and the bootstrap below
+    // leaves it alone), but an item that is not ready — a live stream, which is
+    // never preloaded or cached — starts with an empty buffer, stalls straight
+    // to rate 0, and no `playbackStalled` arms recovery: the player just sits
+    // paused. Wait for it instead; `.readyToPlay` flips waiting back off.
+    if item.status != .readyToPlay, let player = self.player {
+      self.gaplessFlipArmed = true
+      player.automaticallyWaitsToMinimizeStalling = true
+    }
+
     // Two distinct concerns share this KVO:
     //   1. `.readyToPlay` flips `automaticallyWaitsToMinimizeStalling`
     //      back to false (initial-buffer leniency one-shot).
@@ -812,6 +826,14 @@ extension TrackPlayer {
       if self.gaplessFlipArmed, let player = self.player, !player.isExternalPlaybackActive {
         player.automaticallyWaitsToMinimizeStalling = false
         self.gaplessFlipArmed = false
+        // An item that stalled to paused before the leniency above was in
+        // place (or that AVPlayer gave up on while loading) is now playable.
+        // Nothing else restarts it, so resume when playback is still wanted.
+        if player.currentItem === item, self.wantsToPlay, !self.isInterrupted,
+           !self.reachedQueueEnd, self.reportedFailureOnCurrentTrack == nil,
+           player.timeControlStatus == .paused {
+          self.beginPlayback()
+        }
       }
       // The asset's audio track + format descriptions are reliably
       // loadable by the time we hit `.readyToPlay`. The post-track-
