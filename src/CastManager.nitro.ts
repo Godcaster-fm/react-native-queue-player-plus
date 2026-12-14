@@ -140,10 +140,10 @@ export interface CastManager
 
   /**
    * Local Network access gate. iOS 14+ reflects the Bonjour
-   * authorization state. Android returns `granted` while the host app
-   * targets SDK < 37 (Local Network Protections only gate apps targeting
-   * SDK 37+); at target 37+ it reflects the live `ACCESS_LOCAL_NETWORK`
-   * grant.
+   * authorization state. Android 16+ reflects the live
+   * `ACCESS_LOCAL_NETWORK` grant whatever the app's target SDK
+   * (`undetermined` until requested once, then `denied`); platforms that
+   * don't define the permission return `granted`.
    */
   getLocalNetworkPermissionState(): CastLocalNetworkPermission;
 
@@ -154,11 +154,11 @@ export interface CastManager
    * attempt happen at a controlled moment so the user sees the prompt in
    * context.
    *
-   * Android: the library holds no Activity, so it cannot raise the system
-   * dialog — this resolves with the current state. A host app targeting
-   * SDK 37+ must request `ACCESS_LOCAL_NETWORK` from its own Activity (as
-   * it does for POST_NOTIFICATIONS); below target 37 it always resolves
-   * `granted`.
+   * Android: raises the system "Nearby devices" dialog for
+   * `ACCESS_LOCAL_NETWORK` from the current React Activity and resolves
+   * with the result. Resolves without prompting when already granted, when
+   * the platform doesn't define the permission, or when no Activity is
+   * available.
    */
   requestLocalNetworkPermission(): Promise<CastLocalNetworkPermission>;
 
@@ -206,7 +206,10 @@ export interface CastManager
    */
   onDisconnected(callback: () => void): () => void;
 
-  /** iOS LNA state transitions; Android fires once with `granted` on subscribe. */
+  /**
+   * LNA state transitions. Both platforms deliver the current state on
+   * subscribe; Android fires again after `requestLocalNetworkPermission`.
+   */
   onLocalNetworkPermissionChange(
     callback: (event: CastLocalNetworkPermissionEvent) => void
   ): () => void;

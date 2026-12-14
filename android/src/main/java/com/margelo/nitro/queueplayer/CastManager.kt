@@ -2,9 +2,12 @@ package com.margelo.nitro.queueplayer
 
 import android.content.Context
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import com.facebook.proguard.annotations.DoNotStrip
+import com.facebook.react.modules.core.PermissionAwareActivity
+import com.facebook.react.modules.core.PermissionListener
 import com.google.android.gms.cast.framework.CastContext
 import com.google.android.gms.cast.framework.CastSession as GmsCastSession
 import com.google.android.gms.common.ConnectionResult
@@ -36,6 +39,9 @@ import kotlinx.coroutines.launch
 // Android 16+ Local Network Protections permission. String literal so the
 // reference doesn't depend on the compile SDK exposing the constant.
 private const val ACCESS_LOCAL_NETWORK_PERMISSION = "android.permission.ACCESS_LOCAL_NETWORK"
+private const val LOCAL_NETWORK_REQUEST_CODE = 0x4C4E // "LN"
+private const val LOCAL_NETWORK_PREFS = "rnqp_cast"
+private const val LOCAL_NETWORK_REQUESTED_KEY = "local_network_requested"
 
 /**
  * `CastManager` HybridObject. Owns the Chromecast + AirPlay backends and
@@ -684,30 +690,93 @@ class CastManager : HybridCastManagerSpec() {
   override fun getLocalNetworkPermissionState(): CastLocalNetworkPermission =
     localNetworkPermissionState()
 
-  override fun requestLocalNetworkPermission(): Promise<CastLocalNetworkPermission> =
-    // The library holds only the application context, so it cannot raise
-    // the system permission dialog (that needs an Activity). Below target
-    // SDK 37 the permission is not enforced anyway. A host app targeting
-    // SDK 37+ requests the runtime grant from its own Activity — as it
-    // already does for POST_NOTIFICATIONS — and this resolves with the
-    // current state for parity with iOS's probe-based API.
-    Promise.resolved(localNetworkPermissionState())
+  /**
+   * Raises the system "Nearby devices" dialog for `ACCESS_LOCAL_NETWORK`
+   * from the React host's current Activity (RN's ReactActivity implements
+   * [PermissionAwareActivity]). Resolves with the resulting state and
+   * notifies `onLocalNetworkPermissionChange` listeners. Resolves with the
+   * current state without prompting when already granted, when the
+   * platform doesn't define the permission, or when no Activity is
+   * available (e.g. app backgrounded).
+   */
+  override fun requestLocalNetworkPermission(): Promise<CastLocalNetworkPermission> {
+    val current = localNetworkPermissionState()
+    if (current == CastLocalNetworkPermission.GRANTED) {
+      return Promise.resolved(current)
+    }
+    val activity = NitroModules.applicationContext?.currentActivity as? PermissionAwareActivity
+      ?: return Promise.resolved(current)
+
+    val promise = Promise<CastLocalNetworkPermission>()
+    mainHandler.post {
+      try {
+        activity.requestPermissions(
+          arrayOf(ACCESS_LOCAL_NETWORK_PERMISSION),
+          LOCAL_NETWORK_REQUEST_CODE,
+          PermissionListener { requestCode, _, _ ->
+            if (requestCode != LOCAL_NETWORK_REQUEST_CODE) return@PermissionListener false
+            markLocalNetworkRequested()
+            val state = localNetworkPermissionState()
+            promise.resolve(state)
+            fireLocalNetworkPermission(state)
+            true
+          }
+        )
+      } catch (t: Throwable) {
+        promise.resolve(localNetworkPermissionState())
+      }
+    }
+    return promise
+  }
 
   /**
-   * Honest local-network permission state. Android 16+ Local Network
-   * Protections gate LAN access (mDNS Cast / AirPlay discovery) only for
-   * apps TARGETING SDK 37+; below that target LAN access is unrestricted,
-   * so the state is effectively granted regardless of any formal grant.
-   * When enforced, reads the live `ACCESS_LOCAL_NETWORK` grant.
+   * Local-network permission state. Android 16+ Local Network Protections
+   * can gate LAN access (mDNS Cast / AirPlay discovery) via the runtime
+   * `ACCESS_LOCAL_NETWORK` permission. Enforcement isn't tied to the app's
+   * target SDK (devices can enforce it for apps targeting 36), so this
+   * reads the live grant whenever the platform defines the permission.
+   * Older platforms that don't define it have unrestricted LAN access.
+   * Not granted reports `undetermined` until the library has asked once,
+   * then `denied`, mirroring iOS.
    */
   private fun localNetworkPermissionState(): CastLocalNetworkPermission {
-    if (context.applicationInfo.targetSdkVersion < 37) {
+    if (!localNetworkPermissionDefined()) {
       return CastLocalNetworkPermission.GRANTED
     }
     val granted = context.checkSelfPermission(ACCESS_LOCAL_NETWORK_PERMISSION) ==
       PackageManager.PERMISSION_GRANTED
-    return if (granted) CastLocalNetworkPermission.GRANTED
-    else CastLocalNetworkPermission.DENIED
+    return when {
+      granted -> CastLocalNetworkPermission.GRANTED
+      localNetworkRequested() -> CastLocalNetworkPermission.DENIED
+      else -> CastLocalNetworkPermission.UNDETERMINED
+    }
+  }
+
+  private fun localNetworkPermissionDefined(): Boolean {
+    if (Build.VERSION.SDK_INT < 36) return false
+    return try {
+      context.packageManager.getPermissionInfo(ACCESS_LOCAL_NETWORK_PERMISSION, 0)
+      true
+    } catch (e: PackageManager.NameNotFoundException) {
+      false
+    }
+  }
+
+  private fun lnaPrefs() =
+    context.getSharedPreferences(LOCAL_NETWORK_PREFS, Context.MODE_PRIVATE)
+
+  private fun localNetworkRequested(): Boolean =
+    lnaPrefs().getBoolean(LOCAL_NETWORK_REQUESTED_KEY, false)
+
+  private fun markLocalNetworkRequested() {
+    lnaPrefs().edit().putBoolean(LOCAL_NETWORK_REQUESTED_KEY, true).apply()
+  }
+
+  private fun fireLocalNetworkPermission(state: CastLocalNetworkPermission) {
+    val event = CastLocalNetworkPermissionEvent(state = state)
+    mainHandler.post {
+      for (l in lnaListeners.values) l(event)
+    }
   }
 
   override fun onRouteChange(callback: (route: CastRoute) -> Unit): () -> Unit {

@@ -18,8 +18,8 @@ export interface CastSnapshot {
     /**
      * Local Network permission state. Seeded from
      * `getLocalNetworkPermissionState()` on mount and updated by every
-     * `onLocalNetworkPermissionChange` delivery; `'granted'` on Android below
-     * target SDK 37, which never emits a change.
+     * `onLocalNetworkPermissionChange` delivery; `'granted'` on Android
+     * versions that don't define `ACCESS_LOCAL_NETWORK`.
      */
     permission: CastLocalNetworkPermission;
 }

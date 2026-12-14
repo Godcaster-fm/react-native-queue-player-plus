@@ -14,12 +14,11 @@
        Wi-Fi receive queue while the screen is on. -->
   <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
 
-  <!-- Android 16+ Local Network Protections: apps TARGETING SDK 37+ need
-       this runtime permission to reach LAN devices (mDNS Cast / AirPlay
-       discovery). Declared so it merges into consumer apps; below target
-       SDK 37 LAN access is unrestricted and the permission is effectively
-       granted. Host apps targeting SDK 37+ request the runtime grant from
-       their Activity, the same way they request POST_NOTIFICATIONS. -->
+  <!-- Android 16+ Local Network Protections: runtime permission (in the
+       "Nearby devices" group) needed to reach LAN devices for mDNS Cast /
+       AirPlay discovery. Devices can enforce it regardless of the app's
+       target SDK. Declared so it merges into consumer apps;
+       CastManager.requestLocalNetworkPermission() raises the dialog. -->
   <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
 
   <!-- ExoPlayer.setWakeMode(C.WAKE_MODE_NETWORK) holds a CPU +
