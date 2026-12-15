@@ -276,6 +276,30 @@ test('controls auto-hide after three seconds and tapping video reveals them with
   }
 });
 
+test('tapping video while controls are visible hides them before the timeout', async () => {
+  jest.useFakeTimers();
+  try {
+    await act(async () => { renderer = create(<Video />); });
+    act(() => jest.advanceTimersByTime(1000));
+    act(() => control('Hide video controls').props.onPress());
+    expect(control('Play')).toBeUndefined();
+    expect(scrubber()).toBeUndefined();
+    act(() => control('Show video controls').props.onPress());
+    expect(control('Play')).toBeDefined();
+    act(() => control('Hide video controls').props.onPress());
+    expect(control('Play')).toBeUndefined();
+    // A cancelled timer must not fire later and fight a subsequent show.
+    act(() => control('Show video controls').props.onPress());
+    act(() => jest.advanceTimersByTime(2999));
+    expect(control('Play')).toBeDefined();
+    expect(getTrackPlayer().play).not.toHaveBeenCalled();
+    expect(getTrackPlayer().pause).not.toHaveBeenCalled();
+  } finally {
+    act(() => renderer.unmount());
+    jest.useRealTimers();
+  }
+});
+
 test('using transport controls resets the inactivity timer', async () => {
   jest.useFakeTimers();
   try {

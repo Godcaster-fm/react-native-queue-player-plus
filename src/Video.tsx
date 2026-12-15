@@ -120,6 +120,10 @@ function VideoControlsOverlay({ onControlError, fullscreen, onToggleFullscreen }
       timer.current = setTimeout(() => setVisible(false), 3000);
     }
   }, [clearTimer]);
+  const hideControls = useCallback(() => {
+    clearTimer();
+    setVisible(false);
+  }, [clearTimer]);
   const onInteractionChange = useCallback((active: boolean) => {
     interacting.current = active;
     showControls();
@@ -142,8 +146,8 @@ function VideoControlsOverlay({ onControlError, fullscreen, onToggleFullscreen }
       <Pressable
         style={StyleSheet.absoluteFill}
         accessibilityRole="button"
-        accessibilityLabel="Show video controls"
-        onPress={showControls}
+        accessibilityLabel={visible ? 'Hide video controls' : 'Show video controls'}
+        onPress={visible ? hideControls : showControls}
       />
       {visible && <VideoControls onControlError={onControlError}
         fullscreen={fullscreen} onToggleFullscreen={onToggleFullscreen}
