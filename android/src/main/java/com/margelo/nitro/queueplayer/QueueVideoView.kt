@@ -38,9 +38,6 @@ internal class QueueVideoSurface(context: ThemedReactContext) : FrameLayout(cont
 
   init {
     setBackgroundColor(Color.BLACK)
-    // Holds FLAG_KEEP_SCREEN_ON on the window only while this view is attached
-    // and visible; Android releases it automatically when the view goes away.
-    keepScreenOn = true
     addView(texture, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
   }
 
@@ -76,7 +73,25 @@ internal class QueueVideoSurface(context: ThemedReactContext) : FrameLayout(cont
     texture.visibility = if (player == null) View.INVISIBLE else View.VISIBLE
     player?.addListener(this)
     player?.setVideoTextureView(texture)
+    updateKeepScreenOn()
     requestLayout()
+  }
+
+  /**
+   * Holds FLAG_KEEP_SCREEN_ON only while this view is attached and visible
+   * (Android drops it automatically otherwise) and the bound player is playing
+   * or buffering toward playback. Paused, ended or idle lets the screen sleep.
+   */
+  private fun updateKeepScreenOn() {
+    val player = output
+    keepScreenOn = player != null && player.playWhenReady &&
+      (player.playbackState == Player.STATE_READY || player.playbackState == Player.STATE_BUFFERING)
+  }
+
+  override fun onEvents(player: Player, events: Player.Events) {
+    if (events.containsAny(Player.EVENT_PLAY_WHEN_READY_CHANGED, Player.EVENT_PLAYBACK_STATE_CHANGED)) {
+      updateKeepScreenOn()
+    }
   }
 
   override fun onVideoSizeChanged(videoSize: VideoSize) { requestLayout() }
