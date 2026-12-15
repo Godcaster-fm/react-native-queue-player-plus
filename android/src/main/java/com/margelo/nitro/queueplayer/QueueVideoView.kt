@@ -38,6 +38,9 @@ internal class QueueVideoSurface(context: ThemedReactContext) : FrameLayout(cont
 
   init {
     setBackgroundColor(Color.BLACK)
+    // Holds FLAG_KEEP_SCREEN_ON on the window only while this view is attached
+    // and visible; Android releases it automatically when the view goes away.
+    keepScreenOn = true
     addView(texture, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
   }
 
