@@ -255,7 +255,7 @@ final class NowPlayingInfoTests: XCTestCase {
       "entry-b")
   }
 
-  func testPositionRateAndArtworkWritesKeepThePublishedEntryId() {
+  func testPositionRateWritesKeepThePublishedEntryIdAndArtworkRevisesIt() {
     let track = makeTrack(title: "T")
     nowPlaying.refreshAll(
       NowPlayingInfo.Snapshot(
@@ -268,9 +268,71 @@ final class NowPlayingInfoTests: XCTestCase {
     let placeholder = nowPlayingInfoAfterWritesLand()?[MPMediaItemPropertyArtwork]
     nowPlaying.applyArtwork(makeImage(), for: "entry-a")
     let info = nowPlayingInfoAfterWritesLand()
-    XCTAssertEqual(info?[MPNowPlayingInfoPropertyExternalContentIdentifier] as? String, "entry-a")
+    XCTAssertEqual(info?[MPNowPlayingInfoPropertyExternalContentIdentifier] as? String, "entry-a#1")
     XCTAssertFalse((info?[MPMediaItemPropertyArtwork] as AnyObject) === (placeholder as AnyObject))
     XCTAssertEqual(info?[MPNowPlayingInfoPropertyElapsedPlaybackTime] as? Double, 20)
+  }
+
+  // CarPlay's Now Playing screen ignores in-place changes to an item while the
+  // phone is locked, so each display edit is published as a new revision.
+  func testMetadataEditsPublishANewRevisionAndLateArtworkStillLands() {
+    nowPlaying.refreshAll(
+      NowPlayingInfo.Snapshot(
+        track: makeTrack(title: "Song 1"), queueItemId: "live", elapsedSeconds: 5,
+        durationSeconds: 0, rate: 1),
+      trigger: .trackChange)
+    XCTAssertEqual(
+      nowPlayingInfoAfterWritesLand()?[MPNowPlayingInfoPropertyExternalContentIdentifier] as? String,
+      "live")
+    nowPlaying.refreshMetadata(
+      NowPlayingInfo.Snapshot(
+        track: makeTrack(title: "Song 2"), queueItemId: "live", elapsedSeconds: 9,
+        durationSeconds: 0, rate: 1),
+      artworkChanged: true)
+    var info = nowPlayingInfoAfterWritesLand()
+    XCTAssertEqual(info?[MPNowPlayingInfoPropertyExternalContentIdentifier] as? String, "live#1")
+    XCTAssertEqual(info?[MPMediaItemPropertyTitle] as? String, "Song 2")
+    let placeholder = info?[MPMediaItemPropertyArtwork]
+
+    nowPlaying.applyArtwork(makeImage(), for: "live")
+    info = nowPlayingInfoAfterWritesLand()
+    XCTAssertEqual(info?[MPNowPlayingInfoPropertyExternalContentIdentifier] as? String, "live#2")
+    XCTAssertFalse((info?[MPMediaItemPropertyArtwork] as AnyObject) === (placeholder as AnyObject))
+    XCTAssertEqual(info?[MPMediaItemPropertyTitle] as? String, "Song 2")
+
+    nowPlaying.refreshPositionAndRate(
+      NowPlayingInfo.Snapshot(
+        track: makeTrack(title: "Song 2"), queueItemId: "live", elapsedSeconds: 12,
+        durationSeconds: 0, rate: 1),
+      trigger: .tick)
+    XCTAssertEqual(
+      nowPlayingInfoAfterWritesLand()?[MPNowPlayingInfoPropertyExternalContentIdentifier] as? String,
+      "live#2")
+
+    nowPlaying.refreshAll(
+      NowPlayingInfo.Snapshot(
+        track: makeTrack(title: "Next"), queueItemId: "next", elapsedSeconds: 0,
+        durationSeconds: 60, rate: 1),
+      trigger: .trackChange)
+    XCTAssertEqual(
+      nowPlayingInfoAfterWritesLand()?[MPNowPlayingInfoPropertyExternalContentIdentifier] as? String,
+      "next")
+  }
+
+  func testMetadataEditForAnotherEntryIsDropped() {
+    nowPlaying.refreshAll(
+      NowPlayingInfo.Snapshot(
+        track: makeTrack(title: "A"), queueItemId: "entry-a", elapsedSeconds: 0,
+        durationSeconds: 60, rate: 1),
+      trigger: .trackChange)
+    nowPlaying.refreshMetadata(
+      NowPlayingInfo.Snapshot(
+        track: makeTrack(title: "B"), queueItemId: "entry-b", elapsedSeconds: 0,
+        durationSeconds: 60, rate: 1),
+      artworkChanged: false)
+    let info = nowPlayingInfoAfterWritesLand()
+    XCTAssertEqual(info?[MPNowPlayingInfoPropertyExternalContentIdentifier] as? String, "entry-a")
+    XCTAssertEqual(info?[MPMediaItemPropertyTitle] as? String, "A")
   }
 
   func testArtworkResolvedForAnotherEntryLeavesThePublishedArtworkInPlace() {

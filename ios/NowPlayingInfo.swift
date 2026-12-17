@@ -45,7 +45,8 @@ final class NowPlayingInfo {
     let track: TrackItem?
     /// The lib-generated id of the queue entry `track` sits in, published as
     /// the external content identifier. Device logs show the system keys the
-    /// item on it, so the item keeps one id across every write for the entry.
+    /// item on it, so position and rate writes keep the id; a change to what
+    /// the item shows (title, artwork) publishes a revision of it.
     let queueItemId: String?
     /// Current playback position in seconds. NaN / ±Inf coerce to 0.
     let elapsedSeconds: Double
@@ -59,6 +60,37 @@ final class NowPlayingInfo {
   }
 
   private var periodicTimer: DispatchSourceTimer?
+  /// The queue entry the published dictionary belongs to, and how many
+  /// display-only revisions it has had. Main-confined.
+  ///
+  /// The external content identifier is how the system tells items apart.
+  /// Rewriting title or artwork in place under the same identifier reaches
+  /// the lock screen, but CarPlay's Now Playing screen does not pick it up
+  /// while the phone is locked; it shows a live stream's first song until
+  /// the phone is woken. So every in-place change (a metadata edit or a
+  /// resolved artwork) publishes a new revision of the identifier, the same
+  /// way a track change does. Position and rate writes keep the current one.
+  private var publishedEntryId: String?
+  private var publishedRevision = 0
+
+  /// The identifier published for `entryId` at `revision`: the bare entry id
+  /// first, then `<entry id>#<revision>`.
+  static func contentIdentifier(entryId: String?, revision: Int) -> String? {
+    guard let entryId else { return nil }
+    return revision == 0 ? entryId : "\(entryId)#\(revision)"
+  }
+
+  private var publishedContentId: String? {
+    Self.contentIdentifier(entryId: publishedEntryId, revision: publishedRevision)
+  }
+
+  /// Whether the live dictionary is still the one this writer published for
+  /// `entryId`.
+  @MainActor
+  private func isPublished(_ info: [String: Any], for entryId: String?) -> Bool {
+    entryId == publishedEntryId
+      && info[MPNowPlayingInfoPropertyExternalContentIdentifier] as? String == publishedContentId
+  }
   /// Subscription to the global cast active-session router. When a
   /// remote session is active, `CastNowPlayingController` owns the
   /// lockscreen surface and this writer becomes a no-op — every
@@ -104,11 +136,15 @@ final class NowPlayingInfo {
     NowPlayingInfo.onMain {
       guard !self.castActive, snapshot.track != nil else { return }
       guard var info = MPNowPlayingInfoCenter.default().nowPlayingInfo,
-            info[MPNowPlayingInfoPropertyExternalContentIdentifier] as? String == snapshot.queueItemId
+            self.isPublished(info, for: snapshot.queueItemId)
       else { return }
       self.applyMetadata(snapshot.track, into: &info)
       if artworkChanged { info[MPMediaItemPropertyArtwork] = self.placeholderArtwork() }
+      self.publishedRevision += 1
+      info[MPNowPlayingInfoPropertyExternalContentIdentifier] = self.publishedContentId
       MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+      DiagnosticLog.nowPlaying.log(
+        "write refreshMetadata revision=\(self.publishedRevision) artworkChanged=\(artworkChanged)")
     }
   }
 
@@ -118,7 +154,18 @@ final class NowPlayingInfo {
     if castActive { return logSkip("refreshAll", trigger: trigger, reason: "castActive", waited: waited) }
     guard snapshot.track != nil else {
       MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+      publishedEntryId = nil
+      publishedRevision = 0
       return logWrite("clearForNoTrack", trigger: trigger, waited: waited, artwork: nil)
+    }
+    // A rebuild of the entry already on screen is another in-place change;
+    // a new entry starts over at its bare id.
+    if snapshot.queueItemId != nil, snapshot.queueItemId == publishedEntryId,
+       MPNowPlayingInfoCenter.default().nowPlayingInfo != nil {
+      publishedRevision += 1
+    } else {
+      publishedEntryId = snapshot.queueItemId
+      publishedRevision = 0
     }
     var info: [String: Any] = [:]
     applyMetadata(snapshot.track, into: &info)
@@ -130,7 +177,7 @@ final class NowPlayingInfo {
     }
     info[MPNowPlayingInfoPropertyMediaType] =
       MPNowPlayingInfoMediaType.audio.rawValue
-    info[MPNowPlayingInfoPropertyExternalContentIdentifier] = snapshot.queueItemId
+    info[MPNowPlayingInfoPropertyExternalContentIdentifier] = publishedContentId
     info[MPMediaItemPropertyArtwork] = placeholderArtwork()
     applyPositionAndRate(snapshot, into: &info)
     MPNowPlayingInfoCenter.default().nowPlayingInfo = info
@@ -169,12 +216,12 @@ final class NowPlayingInfo {
     guard var info = MPNowPlayingInfoCenter.default().nowPlayingInfo else {
       return logSkip("applyArtwork", trigger: .artworkResolved, reason: "noDictionary", waited: waited)
     }
-    guard let queueItemId,
-      info[MPNowPlayingInfoPropertyExternalContentIdentifier] as? String == queueItemId
-    else {
+    guard queueItemId != nil, isPublished(info, for: queueItemId) else {
       return logSkip("applyArtwork", trigger: .artworkResolved, reason: "otherItem", waited: waited)
     }
     info[MPMediaItemPropertyArtwork] = Self.artwork(for: image)
+    publishedRevision += 1
+    info[MPNowPlayingInfoPropertyExternalContentIdentifier] = publishedContentId
     MPNowPlayingInfoCenter.default().nowPlayingInfo = info
     logWrite("applyArtwork", trigger: .artworkResolved, waited: waited, artwork: Self.describe(image))
   }
@@ -271,6 +318,8 @@ final class NowPlayingInfo {
     NowPlayingInfo.onMain {
       self.stopPeriodicTimerOnMain()
       MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+      self.publishedEntryId = nil
+      self.publishedRevision = 0
       DiagnosticLog.nowPlaying.log("write clear")
     }
   }
